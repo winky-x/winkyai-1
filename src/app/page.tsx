@@ -404,38 +404,52 @@ export default function Home() {
     <div className="flex h-screen bg-background text-foreground font-sans">
       <audio ref={audioRef} className="hidden" />
       
-       <aside className={cn(
-            "hidden md:flex md:flex-col border-r bg-background transition-all duration-300 ease-in-out",
-            isSidebarOpen ? "md:w-80" : "md:w-20"
+       <aside
+            onMouseEnter={() => setIsSidebarOpen(true)}
+            onMouseLeave={() => setIsSidebarOpen(false)}
+            className={cn(
+                "hidden md:flex md:flex-col border-r bg-background transition-all duration-300 ease-in-out",
+                isSidebarOpen ? "md:w-80" : "md:w-20"
         )}>
-         <div className="p-4 border-b flex items-center justify-between">
+         <div className={cn("p-4 flex items-center", isSidebarOpen ? "justify-between border-b" : "justify-center")}>
             <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="flex items-center gap-2 flex-shrink-0">
                 <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
                  {isSidebarOpen && <h2 className="text-lg font-semibold">WinkyX</h2>}
             </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 overflow-y-auto p-2 space-y-2">
              <button
                 onClick={createNewChat}
                 className={cn(
-                    'flex items-center justify-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
+                    'flex items-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
                     'hover:bg-muted',
                     !isSidebarOpen && "justify-center"
                 )}
             >
-                {isSidebarOpen ? 'New Chat' : <Plus className="w-4 h-4"/>}
+                <Plus className="w-4 h-4"/>
+                {isSidebarOpen && 'New Chat'}
              </button>
-             {chats.map(chat => (
-                <button 
-                    key={chat.id} 
-                    onClick={() => setActiveChatId(chat.id)} 
+             <button
+                className={cn(
+                    'flex items-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
+                    'hover:bg-muted',
+                    !isSidebarOpen && "justify-center"
+                )}
+            >
+                <Search className="w-4 h-4"/>
+                {isSidebarOpen && 'Search'}
+             </button>
+
+             {isSidebarOpen && chats.map(chat => (
+                <button
+                    key={chat.id}
+                    onClick={() => setActiveChatId(chat.id)}
                     className={cn(
                         'block w-full text-left px-3 py-2 text-sm truncate rounded-md',
-                        activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted',
-                        !isSidebarOpen && "flex justify-center"
+                        activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'
                     )}
                 >
-                    {isSidebarOpen ? chat.name : <WinkyXAvatar size="sm"/>}
+                    {chat.name}
                 </button>
             ))}
         </div>
