@@ -3,7 +3,7 @@
 
 import { ChatSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Plus, MessageSquare, User, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import { UserAvatar } from "./user-avatar";
@@ -37,7 +37,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                 </div>
             </div>
             
-            <div className="flex-1 overflow-y-auto p-2 space-y-2">
+            <div className={cn("flex-1 overflow-y-auto p-2 space-y-2", !isSidebarOpen && "border-b-0")}>
                  {!isSidebarOpen && (
                     <div className="flex flex-col items-center space-y-2">
                         <button
@@ -79,7 +79,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                     ) : (
                         chats.map(chat => (
                             <button key={chat.id} onClick={() => onChatSelect(chat.id)} className="p-2 rounded-full hover:bg-muted mx-auto block" aria-label={chat.name}>
-                                {chat.name.substring(0, 2).toUpperCase()}
+                                {(chat.name || "??").substring(0, 2).toUpperCase()}
                             </button>
                         ))
                     )}
