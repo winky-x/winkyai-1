@@ -429,30 +429,7 @@ export default function Home() {
         </div>
         
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
-            <button
-                onClick={createNewChat}
-                className={cn(
-                    'flex items-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
-                    'hover:bg-muted',
-                    !isSidebarOpen && "justify-center"
-                )}
-            >
-                <Plus className="w-4 h-4"/>
-                {isSidebarOpen && 'New Chat'}
-            </button>
-            <button
-                className={cn(
-                    'flex items-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
-                    'hover:bg-muted',
-                    !isSidebarOpen && "justify-center"
-                )}
-            >
-                <Search className="w-4 h-4"/>
-                {isSidebarOpen && 'Search'}
-             </button>
-
-             {isSidebarOpen && <div className="border-b mx-2 my-4"></div>}
-             {isSidebarOpen && <span className="px-3 text-xs font-semibold text-muted-foreground">Chats</span>}
+            {isSidebarOpen && <span className="px-3 text-xs font-semibold text-muted-foreground">Chats</span>}
 
             {isSidebarOpen ? (
                 chats.map(chat => (
@@ -548,3 +525,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
