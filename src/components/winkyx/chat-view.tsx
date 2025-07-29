@@ -22,7 +22,6 @@ declare global {
 const ChatEmptyState = () => (
     <div className="flex flex-col items-center justify-center h-full text-center px-4">
         <div className="mb-4">
-            <WinkyXAvatar size="lg"/>
         </div>
         <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
             How can I help you today?
