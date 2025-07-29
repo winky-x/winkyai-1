@@ -19,13 +19,16 @@ declare global {
   }
 }
 
-const ChatEmptyState = () => (
+const ChatEmptyState = ({ children }: { children: React.ReactNode }) => (
     <div className="flex flex-col items-center justify-center h-full text-center px-4">
         <div className="mb-4">
         </div>
         <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
             How can I help you today?
         </h1>
+        <div className="w-full max-w-3xl mt-8">
+            {children}
+        </div>
     </div>
 );
 
@@ -233,9 +236,31 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     );
   };
 
+  const ChatInput = () => (
+     <div className="relative w-full max-w-3xl mx-auto">
+        <form
+        onSubmit={handleFormSubmit}
+        className="flex flex-col gap-2 p-3 rounded-2xl border bg-card shadow-lg"
+        >
+            <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Message WinkyX..."
+                className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base p-0"
+                rows={1}
+                disabled={isGenerating}
+                aria-label="Message WinkyX..."
+            />
+            <InputActions />
+        </form>
+    </div>
+  )
+
   return (
     <div className="flex flex-col flex-1 h-full overflow-hidden bg-white dark:bg-gray-800">
-        <header className="p-2 flex items-center justify-between border-b">
+        <header className="p-2 flex items-center justify-between">
             <h1 className="font-semibold text-lg">{activeChat?.name || 'WinkyX'}</h1>
             <Button variant="ghost" size="icon" onClick={onNewChat}>
                 <Plus />
@@ -244,7 +269,9 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
 
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
           {!activeChat ? (
-            <ChatEmptyState />
+            <ChatEmptyState>
+                <ChatInput />
+            </ChatEmptyState>
           ) : (
             <>
                 <div className="prose prose-sm dark:prose-invert max-w-none">
@@ -265,27 +292,11 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
           )}
         </main>
         
-        <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
-            <div className="relative w-full max-w-3xl mx-auto">
-                <form
-                onSubmit={handleFormSubmit}
-                className="flex flex-col gap-2 p-3 rounded-2xl border bg-card shadow-lg"
-                >
-                    <textarea
-                        ref={textareaRef}
-                        value={input}
-                        onChange={(e) => setInput(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        placeholder="Message WinkyX..."
-                        className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base p-0"
-                        rows={1}
-                        disabled={isGenerating}
-                        aria-label="Message WinkyX..."
-                    />
-                    <InputActions />
-                </form>
-            </div>
+       {activeChat && (
+         <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
+            <ChatInput />
         </div>
+       )}
       </div>
   );
 }
