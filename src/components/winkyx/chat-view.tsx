@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Camera, File, Search } from "lucide-react";
+import { ArrowUp, Camera, File, Search } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -148,13 +148,13 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
                         onTouchStart={handleSendLongPressStart}
                         onTouchEnd={handleSendLongPressEnd}
                     >
-                        <Send className="h-4 w-4" />
+                        <ArrowUp className="h-4 w-4" />
                     </Button>
                 ) : (
                     <Button
                         type="button"
                         size="icon"
-                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border hover:bg-background ${isListening ? 'listening-pulse' : ''}`}
+                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border hover:bg-background`}
                         onClick={handleListen}
                         disabled={isGenerating}
                         aria-label="Use microphone"
@@ -375,11 +375,11 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
           )}
         </main>
         
-       {activeChat && (
          <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
             <ChatInput {...chatInputProps} />
         </div>
-       )}
       </div>
   );
 }
+
+    
