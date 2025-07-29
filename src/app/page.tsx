@@ -55,7 +55,7 @@ export default function Home() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speakMode, setSpeakMode] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
 
@@ -287,10 +287,10 @@ export default function Home() {
     setActiveChatId(null);
   }
 
-  const Sidebar = () => (
+  const MobileSidebar = () => (
     <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
         <SheetTrigger asChild>
-             <Button variant="ghost" size="icon" className="absolute top-4 left-4 md:hidden">
+             <Button variant="ghost" size="icon" className="md:hidden">
                 <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
             </Button>
         </SheetTrigger>
@@ -298,7 +298,7 @@ export default function Home() {
              <div className="flex h-full flex-col bg-background">
                 <SheetHeader className="p-4 border-b">
                      <SheetTitle className="flex items-center justify-between">
-                        Chat History
+                        WinkyX
                         <Button variant="ghost" size="icon" onClick={() => { createNewChat(); setIsSidebarOpen(false); }}>
                             <Plus />
                         </Button>
@@ -406,17 +406,15 @@ export default function Home() {
       <audio ref={audioRef} className="hidden" />
       
        <aside
-            onMouseEnter={() => setIsSidebarOpen(true)}
-            onMouseLeave={() => setIsSidebarOpen(false)}
             className={cn(
                 "hidden md:flex flex-col border-r bg-background transition-all duration-300 ease-in-out",
                 isSidebarOpen ? "w-80" : "w-20"
         )}>
-         <div className={cn("p-4 flex items-center", isSidebarOpen ? "justify-between" : "justify-center")}>
-            <div className="flex items-center gap-2 flex-shrink-0">
+         <div className={cn("p-4 flex items-center gap-2", isSidebarOpen ? "justify-between" : "justify-center")}>
+            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
                 <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
-                 {isSidebarOpen && <h2 className="text-lg font-semibold">WinkyX</h2>}
-            </div>
+            </button>
+             {isSidebarOpen && <h2 className="text-lg font-semibold">WinkyX</h2>}
         </div>
         
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
@@ -443,6 +441,8 @@ export default function Home() {
              </button>
 
              {isSidebarOpen && <div className="border-b mx-2 my-4"></div>}
+             {isSidebarOpen && <span className="px-3 text-xs font-semibold text-muted-foreground">Chats</span>}
+
 
              {isSidebarOpen && chats.map(chat => (
                 <button
@@ -469,9 +469,9 @@ export default function Home() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col">
+      <div className={cn("flex-1 flex flex-col transition-all duration-300 ease-in-out")}>
         <header className="p-2 border-b flex items-center justify-between md:hidden">
-            <Sidebar />
+            <MobileSidebar />
             <h1 className="font-semibold text-lg">WinkyX</h1>
             <Button variant="ghost" size="icon" onClick={createNewChat}>
                 <Plus />
