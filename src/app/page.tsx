@@ -51,7 +51,7 @@ export default function Home() {
           id: "init",
           role: "assistant",
           content:
-            "Hey legend 👋 I’m WinkyX Ultra V4 — your search-slaying, voice-crackling, idea-bending AI sidekick. Talk to me, type to me, or hit Deep Research — I got your back!",
+            "Hey legend 👋 I’m Jarvis Ultra v4 — your search-slaying, voice-crackling, idea-bending AI sidekick. Talk to me, type to me, or hit Deep Research — I got your back!",
         },
       ]);
     }
@@ -156,14 +156,15 @@ export default function Home() {
     try {
       let responseContent = "";
       const isDeepResearch = 'deepResearch' in e && e.deepResearch;
-      const isCommand = userInput.startsWith('!');
-
-      if (isDeepResearch || (userInput.toLowerCase().match(/^(who|what|when|where|why|how|which|tell me about)/) && !isCommand)) {
+      
+      if (isDeepResearch) {
+        // "Deep Research" button was clicked, use the knowledge acquisition flow
         const { knowledge } = await acquireKnowledgeFromVoiceInput({
             voiceInput: userInput,
         });
         responseContent = knowledge;
       } else {
+        // Standard "Send" button was clicked, use the smart response flow
         const { smartResponse } = await generateSmartResponse({
             voiceTranscription: userInput,
             ultraMode: ultraMode,
@@ -215,7 +216,7 @@ export default function Home() {
       <header className="flex items-center justify-between p-4 border-b shadow-sm shrink-0">
         <h1 className="text-2xl font-bold font-headline text-primary flex items-center gap-2">
           <Bot />
-          WinkyX Ultra v4
+          Jarvis Ultra v4
         </h1>
         <div className="flex items-center space-x-4">
            <Label htmlFor="ultra-mode" className="font-medium flex items-center gap-2">
@@ -263,7 +264,7 @@ export default function Home() {
           {isGenerating && (
              <div className="flex justify-center items-center gap-2 text-muted-foreground animate-pulse">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>WinkyX is thinking...</span>
+                <span>Jarvis is thinking...</span>
             </div>
           )}
           {isListening && (
@@ -332,3 +333,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
