@@ -106,4 +106,3 @@ const generateSmartResponseFlow = ai.defineFlow(
     return output!;
   }
 );
-`
