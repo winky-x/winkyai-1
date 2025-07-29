@@ -3,7 +3,7 @@
 
 import { ChatSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Plus, MessageSquare } from "lucide-react";
+import { Plus, MessageSquare, User } from "lucide-react";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import { UserAvatar } from "./user-avatar";
@@ -24,17 +24,17 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
             isSidebarOpen ? "w-80 min-w-[320px]" : "w-20 min-w-[80px]"
         )}>
             <div className="p-4 flex items-center justify-between border-b h-[65px]">
-                <div className={cn("flex items-center gap-2", !isSidebarOpen && "justify-center w-full")}>
-                     <button onClick={onToggleSidebar}>
-                        <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
+                <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
+                     <button onClick={onToggleSidebar} className="flex-shrink-0">
+                        <Image src="/logo-black.png" alt="WinkyX Logo" width={24} height={24} className="dark:hidden" />
+                        <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} className="hidden dark:inline" />
                     </button>
-                    {isSidebarOpen && <h2 className="font-semibold">WinkyX</h2>}
+                    {isSidebarOpen && (
+                         <Button variant="ghost" className="w-full justify-start gap-2" onClick={onNewChat}>
+                            <Plus /> New Chat
+                        </Button>
+                    )}
                 </div>
-                 {isSidebarOpen && (
-                    <Button variant="ghost" size="icon" onClick={onNewChat}>
-                        <Plus />
-                    </Button>
-                )}
             </div>
             
             <div className="flex-1 overflow-y-auto p-2 space-y-2">
@@ -44,6 +44,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         className={cn(
                             'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md hover:bg-muted justify-center'
                         )}
+                        aria-label="New Chat"
                     >
                         <Plus className="w-4 h-4" />
                     </button>
@@ -67,8 +68,8 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         ))
                     ) : (
                         chats.map(chat => (
-                            <button key={chat.id} onClick={() => onChatSelect(chat.id)} className="p-2 rounded-full hover:bg-muted mx-auto block">
-                                <Image src="/logo.png" alt="WinkyX" width={24} height={24}/>
+                            <button key={chat.id} onClick={() => onChatSelect(chat.id)} className="p-2 rounded-full hover:bg-muted mx-auto block" aria-label={chat.name}>
+                                <MessageSquare className="w-5 h-5"/>
                             </button>
                         ))
                     )}
