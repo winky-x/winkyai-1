@@ -10,12 +10,14 @@ import { useToast } from "@/hooks/use-toast";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
-import { Send, Loader2, Sparkles, Mic, BrainCircuit, Bot } from "lucide-react";
+import { Send, Loader2, Sparkles, Mic, BrainCircuit, Bot, Search, Plus, MoreHorizontal } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { MicButton } from "@/components/winkyx/mic-button";
 import ReactMarkdown from 'react-markdown';
-import { VoiceModeSelector, VoiceOptions, type VoiceOption } from "@/components/winkyx/voice-mode-selector";
 import { z } from "zod";
+
+const VoiceOptions = z.enum(['Algenib', 'Achernar']);
+export type VoiceOption = z.infer<typeof VoiceOptions>;
 
 type Message = {
   id: string;
@@ -50,15 +52,6 @@ export default function Home() {
     const savedMessages = localStorage.getItem("chatHistory");
     if (savedMessages) {
       setMessages(JSON.parse(savedMessages));
-    } else {
-      setMessages([
-        {
-          id: "init",
-          role: "assistant",
-          content:
-            "Hey legend 👋 I’m Jarvis Ultra v4 — your search-slaying, voice-crackling, idea-bending AI sidekick. Talk to me, type to me, or hit Deep Research — I got your back!",
-        },
-      ]);
     }
   }, []);
 
@@ -167,13 +160,11 @@ export default function Home() {
       const isDeepResearch = 'deepResearch' in e && e.deepResearch;
       
       if (isDeepResearch) {
-        // "Deep Research" button was clicked, use the knowledge acquisition flow
         const { knowledge } = await acquireKnowledgeFromVoiceInput({
             voiceInput: userInput,
         });
         responseContent = knowledge;
       } else {
-        // Standard "Send" button was clicked, use the smart response flow
         const { smartResponse } = await generateSmartResponse({
             voiceTranscription: userInput,
             ultraMode: ultraMode,
@@ -196,7 +187,6 @@ export default function Home() {
         description:
           "There was a problem generating a response. Please try again.",
       });
-      // remove the user message if the assistant failed to respond
       setMessages((prev) =>
         prev.filter((msg) => msg.id !== userMessage.id)
       );
@@ -219,24 +209,23 @@ export default function Home() {
       }
     }
   };
+  
+  const suggestedPrompts = [
+    "Create an image of a magazine cover of cute animals with headlines and text",
+    "Create an image for a garden-themed birthday party invitation",
+    "Create an image of an astronaut with an inflatable duck on Mars"
+  ];
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground font-body">
       <audio ref={audioRef} className="hidden" />
-      <header className="flex items-center justify-between p-4 border-b shadow-sm shrink-0">
-        <h1 className="text-2xl font-bold font-headline text-primary flex items-center gap-2">
+      <header className="flex items-center justify-between p-4 border-b shrink-0 bg-card">
+        <h1 className="text-xl font-bold font-headline text-primary flex items-center gap-2">
           <Bot />
-          Jarvis Ultra v4
+          WinkyX Ultra V4
         </h1>
         <div className="flex items-center space-x-4">
-           <VoiceModeSelector 
-              selectedVoice={selectedVoice}
-              onVoiceChange={setSelectedVoice}
-              voiceMode={voiceMode}
-              onVoiceModeChange={setVoiceMode}
-              disabled={isGenerating}
-            />
-           <Label htmlFor="ultra-mode" className="font-medium flex items-center gap-2">
+           <Label htmlFor="ultra-mode" className="font-medium flex items-center gap-2 text-sm">
             <Sparkles className="text-accent-foreground/80 w-4 h-4" />
             Ultra Mode
           </Label>
@@ -250,34 +239,42 @@ export default function Home() {
         </div>
       </header>
 
-      <main
-        ref={chatContainerRef}
-        className="flex-1 overflow-y-auto p-6 space-y-8"
-      >
-        <div className="max-w-4xl mx-auto w-full">
-          {messages.map((message) => (
-             <ChatMessage key={message.id} message={message}>
-                <ReactMarkdown
-                    components={{
-                        h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-2" {...props} />,
-                        h2: ({node, ...props}) => <h2 className="text-xl font-bold my-2" {...props} />,
-                        ul: ({node, ...props}) => <ul className="list-disc pl-5 my-2" {...props} />,
-                        ol: ({node, ...props}) => <ol className="list-decimal pl-5 my-2" {...props} />,
-                        p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed" {...props} />,
-                        code: ({node, inline, className, children, ...props}) => {
-                          const match = /language-(\w+)/.exec(className || '')
-                          return !inline ? (
-                            <pre className="bg-muted p-2 rounded-md my-2 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
-                          ) : (
-                            <code className="bg-muted px-1 rounded-md" {...props}>{children}</code>
-                          )
-                        }
-                    }}
-                >
-                    {message.content}
-                </ReactMarkdown>
-            </ChatMessage>
-          ))}
+      <div className="flex-1 flex flex-col w-full max-w-4xl mx-auto">
+        <main
+          ref={chatContainerRef}
+          className="flex-1 overflow-y-auto p-6 space-y-8"
+        >
+          {messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full text-center">
+              <h2 className="text-4xl font-bold mb-8">What can I help with?</h2>
+            </div>
+          ) : (
+            <div className="w-full">
+              {messages.map((message) => (
+                 <ChatMessage key={message.id} message={message}>
+                    <ReactMarkdown
+                        components={{
+                            h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-2" {...props} />,
+                            h2: ({node, ...props}) => <h2 className="text-xl font-bold my-2" {...props} />,
+                            ul: ({node, ...props}) => <ul className="list-disc pl-5 my-2" {...props} />,
+                            ol: ({node, ...props}) => <ol className="list-decimal pl-5 my-2" {...props} />,
+                            p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed" {...props} />,
+                            code: ({node, inline, className, children, ...props}) => {
+                              const match = /language-(\w+)/.exec(className || '')
+                              return !inline ? (
+                                <pre className="bg-muted p-2 rounded-md my-2 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
+                              ) : (
+                                <code className="bg-muted px-1 rounded-md" {...props}>{children}</code>
+                              )
+                            }
+                        }}
+                    >
+                        {message.content}
+                    </ReactMarkdown>
+                </ChatMessage>
+              ))}
+            </div>
+          )}
           {isGenerating && (
              <div className="flex justify-center items-center gap-2 text-muted-foreground animate-pulse">
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -290,77 +287,104 @@ export default function Home() {
                 <span>Listening...</span>
             </div>
           )}
-        </div>
-      </main>
+        </main>
 
-      <footer className="p-4 border-t bg-background shrink-0">
-        <div className="max-w-4xl mx-auto">
-          <form
-            ref={formRef}
-            onSubmit={handleSubmit}
-            className="relative flex flex-col gap-2"
-          >
-             { voiceMode ? (
-                 <div className="flex justify-center items-center p-8">
-                    <MicButton
-                      isListening={isListening}
-                      onClick={handleListen}
-                      disabled={isGenerating}
-                      className="w-24 h-24"
-                    />
-                 </div>
-             ) : (
-                <>
-                  <div className="relative flex items-center">
-                    <Textarea
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={handleKeyDown}
-                      placeholder="Talk to me, type to me, or hit Deep Research..."
-                      className="w-full min-h-[60px] resize-none rounded-lg border-2 pr-28 py-3 px-4 text-base"
-                      disabled={isGenerating || isListening}
-                      aria-label="Your message"
-                    />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 flex gap-2">
-                        <MicButton
+        <footer className="p-4 bg-background shrink-0">
+            <div className="w-full">
+              <form
+                ref={formRef}
+                onSubmit={handleSubmit}
+                className="relative flex flex-col gap-2"
+              >
+                  <>
+                    <div className="relative flex items-center">
+                      <Textarea
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Create an image of a magazine cover of cute animals with headlines and text"
+                        className="w-full min-h-[50px] resize-none rounded-lg border-2 pr-12 py-3 px-4 text-base bg-card border-muted focus-visible:ring-1 focus-visible:ring-ring"
+                        disabled={isGenerating || isListening}
+                        aria-label="Your message"
+                      />
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 flex gap-2">
+                          <Button
+                            type="submit"
+                            size="icon"
+                            className="w-8 h-8 rounded-full"
+                            disabled={isGenerating || !input.trim() || isListening}
+                            aria-label="Send message"
+                          >
+                            {isGenerating ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Send className="h-4 w-4" />
+                            )}
+                          </Button>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 mt-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {}} // Placeholder
+                          disabled={isGenerating || isListening}
+                          className="gap-2 bg-card border-muted hover:bg-muted"
+                        >
+                            <Plus className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => handleSubmit({ deepResearch: false })}
+                            disabled={isGenerating || !input.trim() || isListening}
+                            aria-label="Search"
+                            className="gap-2 bg-card border-muted hover:bg-muted"
+                        >
+                            <Search className="h-4 w-4" />
+                            Search
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleDeepResearch}
+                            disabled={isGenerating || !input.trim() || isListening}
+                            aria-label="Deep Research"
+                            className="gap-2 bg-card border-muted hover:bg-muted"
+                        >
+                            <BrainCircuit className="h-4 w-4" />
+                            Deep Research
+                        </Button>
+                         <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {}} // Placeholder
+                          disabled={isGenerating || isListening}
+                          className="gap-2 bg-card border-muted hover:bg-muted"
+                        >
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                         <MicButton
                             isListening={isListening}
                             onClick={handleListen}
                             disabled={isGenerating}
+                            className="ml-auto bg-card border-muted hover:bg-muted"
                         />
-                        <Button
-                          type="submit"
-                          size="icon"
-                          className="w-12 h-12 rounded-full"
-                          disabled={isGenerating || !input.trim() || isListening}
-                          aria-label="Send message"
-                        >
-                          {isGenerating ? (
-                            <Loader2 className="h-6 w-6 animate-spin" />
-                          ) : (
-                            <Send className="h-6 w-6" />
-                          )}
-                        </Button>
                     </div>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                      <Button
-                          type="button"
-                          variant="outline"
-                          onClick={handleDeepResearch}
-                          disabled={isGenerating || !input.trim() || isListening}
-                          aria-label="Deep Research"
-                          className="gap-2"
-                      >
-                          <BrainCircuit className="h-4 w-4" />
-                          Deep Research
-                      </Button>
-                  </div>
-                </>
-             )
-            }
-          </form>
-        </div>
-      </footer>
+                  </>
+              </form>
+               {messages.length === 0 && (
+                <div className="mt-6 space-y-3">
+                    {suggestedPrompts.map((prompt, i) => (
+                        <button key={i} onClick={() => setInput(prompt)} className="w-full text-left p-3 bg-card rounded-lg hover:bg-muted transition-colors text-sm text-foreground">
+                            {prompt}
+                        </button>
+                    ))}
+                </div>
+               )}
+            </div>
+        </footer>
+      </div>
     </div>
   );
 }
