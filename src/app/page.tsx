@@ -15,9 +15,7 @@ import { ChatMessage } from "@/components/winkyx/chat-message";
 import { MicButton } from "@/components/winkyx/mic-button";
 import ReactMarkdown from 'react-markdown';
 import { z } from "zod";
-
-const VoiceOptions = z.enum(['Algenib', 'Achernar']);
-export type VoiceOption = z.infer<typeof VoiceOptions>;
+import { VoiceModeSelector, VoiceOption, VoiceOptions } from "@/components/winkyx/voice-mode-selector";
 
 type Message = {
   id: string;
@@ -216,6 +214,28 @@ export default function Home() {
     "Create an image of an astronaut with an inflatable duck on Mars"
   ];
 
+  if (voiceMode) {
+    return (
+        <div className="flex flex-col h-screen bg-background text-foreground font-body items-center justify-center p-4">
+            <h1 className="text-4xl font-bold font-headline text-primary mb-8">Voice Mode</h1>
+            <p className="text-muted-foreground mb-12">Listening for your command...</p>
+            <MicButton 
+                isListening={isListening} 
+                onClick={handleListen} 
+                disabled={isGenerating}
+                className="w-32 h-32"
+            />
+            {isListening && (
+                <div className="flex justify-center items-center gap-2 text-muted-foreground animate-pulse mt-8">
+                    <Mic className="w-6 h-6" />
+                    <span className="text-lg">Listening...</span>
+                </div>
+            )}
+             <Button variant="ghost" onClick={() => setVoiceMode(false)} className="absolute bottom-8">Exit Voice Mode</Button>
+        </div>
+    )
+  }
+
   return (
     <div className="flex flex-col h-screen bg-background text-foreground font-body">
       <audio ref={audioRef} className="hidden" />
@@ -225,6 +245,13 @@ export default function Home() {
           WinkyX Ultra V4
         </h1>
         <div className="flex items-center space-x-4">
+            <VoiceModeSelector 
+                selectedVoice={selectedVoice}
+                onVoiceChange={setSelectedVoice}
+                voiceMode={voiceMode}
+                onVoiceModeChange={setVoiceMode}
+                disabled={isGenerating}
+            />
            <Label htmlFor="ultra-mode" className="font-medium flex items-center gap-2 text-sm">
             <Sparkles className="text-accent-foreground/80 w-4 h-4" />
             Ultra Mode
@@ -238,15 +265,16 @@ export default function Home() {
           />
         </div>
       </header>
-
-      <div className="flex-1 flex flex-col w-full max-w-4xl mx-auto">
+      
+      <div className="flex-1 overflow-y-auto w-full max-w-4xl mx-auto flex flex-col">
         <main
           ref={chatContainerRef}
-          className="flex-1 overflow-y-auto p-6 space-y-8"
+          className="flex-1 p-6 flex flex-col justify-end"
         >
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              <h2 className="text-4xl font-bold mb-8">What can I help with?</h2>
+            <div className="text-center pb-8">
+              <h1 className="text-5xl font-bold font-headline text-primary mb-4">WinkyX Ultra V4</h1>
+              <p className="text-lg text-muted-foreground">Hey legend 👋 I’m WinkyX Ultra V4 — your search-slaying, voice-crackling, idea-bending AI sidekick. Talk to me, type to me, or hit Deep Research — I got your back!</p>
             </div>
           ) : (
             <div className="w-full">
@@ -289,8 +317,17 @@ export default function Home() {
           )}
         </main>
 
-        <footer className="p-4 bg-background shrink-0">
+        <div className="p-4 bg-transparent shrink-0">
             <div className="w-full">
+               {messages.length === 0 && (
+                <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {suggestedPrompts.map((prompt, i) => (
+                        <button key={i} onClick={() => setInput(prompt)} className="w-full text-left p-3 bg-card rounded-lg hover:bg-muted transition-colors text-sm text-foreground">
+                            {prompt}
+                        </button>
+                    ))}
+                </div>
+               )}
               <form
                 ref={formRef}
                 onSubmit={handleSubmit}
@@ -373,17 +410,8 @@ export default function Home() {
                     </div>
                   </>
               </form>
-               {messages.length === 0 && (
-                <div className="mt-6 space-y-3">
-                    {suggestedPrompts.map((prompt, i) => (
-                        <button key={i} onClick={() => setInput(prompt)} className="w-full text-left p-3 bg-card rounded-lg hover:bg-muted transition-colors text-sm text-foreground">
-                            {prompt}
-                        </button>
-                    ))}
-                </div>
-               )}
             </div>
-        </footer>
+        </div>
       </div>
     </div>
   );
