@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'WinkyX: The Voice Alchemist',
+  title: 'Jarvis Ultra v4',
   description: 'Your personal voice alchemist for smart, contextual, and humorous conversations.',
 };
 

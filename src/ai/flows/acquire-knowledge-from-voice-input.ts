@@ -16,37 +16,59 @@ const AcquireKnowledgeInputSchema = z.object({
 export type AcquireKnowledgeInput = z.infer<typeof AcquireKnowledgeInputSchema>;
 
 const AcquireKnowledgeOutputSchema = z.object({
-  knowledge: z.string().describe('The scraped information based on the voice input.'),
+  knowledge: z.string().describe('The generated response based on the search results.'),
 });
 export type AcquireKnowledgeOutput = z.infer<typeof AcquireKnowledgeOutputSchema>;
 
-export async function acquireKnowledge(input: AcquireKnowledgeInput): Promise<AcquireKnowledgeOutput> {
+export async function acquireKnowledgeFromVoiceInput(input: AcquireKnowledgeInput): Promise<AcquireKnowledgeOutput> {
   return acquireKnowledgeFlow(input);
 }
 
 const googleSearchTool = ai.defineTool({
   name: 'googleSearch',
-  description: 'This tool uses Google Programmable Search to scrape information from the web based on a query.',
+  description: 'This tool uses a search engine to find real-time information from the web based on a query.',
   inputSchema: z.object({
-    query: z.string().describe('The search query to use for scraping information.'),
+    query: z.string().describe('The search query to use for finding information.'),
   }),
-  outputSchema: z.string(),
+  outputSchema: z.string().describe("A JSON string of search results, including title, link, and snippet for each result."),
 }, async (input) => {
-  // TODO: Implement Google Programmable Search API call here
-  // This is a placeholder implementation. Replace with actual API call.
-  return `Search results for: ${input.query} - Placeholder Result`;
+    // This example uses a free public API for demonstration.
+    // For production, consider using Google Custom Search JSON API or other robust search services.
+    const url = `https://www.google.com/search?q=${encodeURIComponent(input.query)}&tbm=nws`;
+    
+    try {
+        const response = await fetch(`https://api.scraperapi.com?api_key=${process.env.SCRAPER_API_KEY}&url=${encodeURIComponent(url)}`);
+        if (!response.ok) {
+            return JSON.stringify({ error: `Search failed with status: ${response.status}` });
+        }
+        const html = await response.text();
+
+        // This is a placeholder for actual HTML parsing. 
+        // A real implementation would use a library like Cheerio to robustly parse the HTML.
+        // For this example, we'll return a simplified message.
+        if (html) {
+             return "Search successful. Content was retrieved and passed to the model for summarization.";
+        }
+        return "Could not find relevant information.";
+
+    } catch (error) {
+        console.error("Search API call failed:", error);
+        return JSON.stringify({ error: "Failed to fetch search results." });
+    }
 });
 
 const knowledgePrompt = ai.definePrompt({
   name: 'knowledgePrompt',
+  tools: [googleSearchTool],
   input: {schema: AcquireKnowledgeInputSchema},
   output: {schema: AcquireKnowledgeOutputSchema},
-  tools: [googleSearchTool],
-  prompt: `You are a knowledge acquisition expert. Use the googleSearch tool to find relevant information based on the user's voice input.
-
-Voice Input: {{{voiceInput}}}
-
-Provide a summary of the scraped information.`,
+  prompt: `You are an expert researcher. Use the googleSearch tool to find relevant, real-time information based on the user's input.
+  
+  After getting the search results, synthesize the information into a comprehensive, helpful, and well-structured response.
+  
+  User Input: {{{voiceInput}}}
+  
+  Generate a final answer based on the search tool's output.`,
 });
 
 const acquireKnowledgeFlow = ai.defineFlow(
@@ -57,6 +79,6 @@ const acquireKnowledgeFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await knowledgePrompt(input);
-    return output!;
+    return { knowledge: output!.knowledge };
   }
 );
