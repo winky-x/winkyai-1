@@ -18,12 +18,14 @@ type SidebarProps = {
 };
 
 export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatSelect, onToggleSidebar }: SidebarProps) {
+    const userName = "User Name";
+
     return (
         <div className={cn(
-            "flex flex-col bg-background text-foreground border-r transition-all duration-300 ease-in-out",
+            "flex flex-col bg-background text-foreground transition-all duration-300 ease-in-out h-full",
             isSidebarOpen ? "w-80 min-w-[320px]" : "w-20 min-w-[80px]"
         )}>
-            <div className="p-4 flex items-center justify-between border-b h-[65px]">
+            <div className="p-4 flex items-center justify-between h-[65px]">
                 <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
                      <button onClick={onToggleSidebar} className="flex-shrink-0">
                         <Image src="/logo-black.png" alt="WinkyX Logo" width={24} height={24} className="dark:hidden" />
@@ -37,7 +39,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                 </div>
             </div>
             
-            <div className={cn("flex-1 overflow-y-auto p-2 space-y-2", !isSidebarOpen && "border-b-0")}>
+            <div className={cn("flex-1 overflow-y-auto p-2 space-y-2")}>
                  {!isSidebarOpen && (
                     <div className="flex flex-col items-center space-y-2">
                         <button
@@ -91,7 +93,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                     <UserAvatar />
                     {isSidebarOpen && (
                         <div className="flex flex-col">
-                            <span className="text-sm font-semibold">User</span>
+                            <span className="text-sm font-semibold">{userName}</span>
                         </div>
                     )}
                 </div>

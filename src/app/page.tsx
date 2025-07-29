@@ -1,13 +1,13 @@
 
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
-import { Sidebar } from "@/components/winkyx/sidebar";
-import { ChatView } from "@/components/winkyx/chat-view";
+import { useState, useCallback, useEffect } from "react";
 import type { ChatSession, Message } from "@/lib/types";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
 import { useToast } from "@/hooks/use-toast";
+import { Sidebar } from "@/components/winkyx/sidebar";
+import { ChatView } from "@/components/winkyx/chat-view";
 
 export default function Home() {
   const [isSidebarOpen, setSidebarOpen] = useState(true);
@@ -17,15 +17,20 @@ export default function Home() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [speakMode, setSpeakMode] = useState(false);
   const { toast } = useToast();
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+  const [userName, setUserName] = useState("User");
+
+  useEffect(() => {
+    setAudio(new Audio());
+  }, []);
 
   const speak = useCallback(async (text: string) => {
-    if (!text) return;
+    if (!text || !audio) return;
     try {
       const { audioDataUri } = await textToSpeech({ textToSpeak: text });
-      if (audioRef.current && audioDataUri) {
-        audioRef.current.src = audioDataUri;
-        audioRef.current.play().catch(e => console.error("Audio playback failed:", e));
+      if (audio && audioDataUri) {
+        audio.src = audioDataUri;
+        audio.play().catch(e => console.error("Audio playback failed:", e));
       }
     } catch (error: any) {
         if (error.message.includes('429 Too Many Requests')) {
@@ -39,7 +44,7 @@ export default function Home() {
             description: "Could not generate audio for the response. Quota may be exceeded.",
         });
     }
-  }, [toast]);
+  }, [toast, audio]);
 
   const handleMessageSubmit = useCallback(async ({ userInput, ultraMode = false }: { userInput: string; ultraMode?: boolean }) => {
     if (!userInput) return;
@@ -90,14 +95,13 @@ export default function Home() {
         content: responseContent,
       };
       
-      await Promise.all([
-        speakMode ? speak(responseContent) : Promise.resolve(),
-        (() => {
-             setChats(prev => prev.map(chat => 
-                chat.id === currentChatId ? {...chat, messages: [...chat.messages, assistantMessage]} : chat
-            ));
-        })()
-      ]);
+      setChats(prev => prev.map(chat => 
+          chat.id === currentChatId ? {...chat, messages: [...chat.messages, assistantMessage]} : chat
+      ));
+
+      if (speakMode) {
+        await speak(responseContent);
+      }
 
     } catch (error) {
       console.error("Error generating response:", error);
@@ -126,16 +130,28 @@ export default function Home() {
   useEffect(() => {
     const savedChats = localStorage.getItem("chatHistory");
     if (savedChats) {
-      setChats(JSON.parse(savedChats));
+      try {
+        const parsedChats = JSON.parse(savedChats);
+        if (Array.isArray(parsedChats)) {
+          setChats(parsedChats);
+        }
+      } catch (error) {
+        console.error("Failed to parse chats from localStorage", error);
+        localStorage.removeItem("chatHistory");
+      }
     }
   }, []);
 
   // Save chats to localStorage whenever they change
   useEffect(() => {
-    if (chats.length > 0) {
-        localStorage.setItem("chatHistory", JSON.stringify(chats));
-    } else {
-        localStorage.removeItem("chatHistory");
+    try {
+      if (chats.length > 0) {
+          localStorage.setItem("chatHistory", JSON.stringify(chats));
+      } else {
+          localStorage.removeItem("chatHistory");
+      }
+    } catch (error) {
+        console.error("Failed to save chats to localStorage", error);
     }
   }, [chats]);
 
@@ -146,28 +162,27 @@ export default function Home() {
   const activeChat = chats.find(chat => chat.id === activeChatId);
 
   return (
-    <main className="flex h-screen w-full overflow-hidden">
-        <audio ref={audioRef} className="hidden" />
-        <Sidebar
-            isSidebarOpen={isSidebarOpen}
-            onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
-            chats={chats}
-            activeChatId={activeChatId}
-            onNewChat={createNewChat}
-            onChatSelect={setActiveChatId}
+    <main className="flex h-screen w-full overflow-hidden bg-background">
+       <Sidebar
+        isSidebarOpen={isSidebarOpen}
+        onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
+        chats={chats}
+        activeChatId={activeChatId}
+        onNewChat={createNewChat}
+        onChatSelect={setActiveChatId}
+        userName={userName}
+      />
+      <div className="flex flex-col flex-1 h-full overflow-hidden">
+        <ChatView
+          activeChat={activeChat}
+          isGenerating={isGenerating}
+          speakMode={speakMode}
+          onSpeakModeChange={setSpeakMode}
+          onMessageSubmit={handleMessageSubmit}
+          onSpeak={(text) => speak(text)}
+          onNewChat={createNewChat}
         />
-        <div className="flex flex-col flex-1 h-full overflow-hidden">
-            <ChatView
-                activeChat={activeChat}
-                isGenerating={isGenerating}
-                speakMode={speakMode}
-                onSpeakModeChange={setSpeakMode}
-                onMessageSubmit={handleMessageSubmit}
-                onSpeak={speak}
-                onNewChat={createNewChat}
-                onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
-            />
-        </div>
+      </div>
     </main>
   );
 }
