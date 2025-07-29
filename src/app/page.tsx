@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect, type FormEvent } from "react";
@@ -13,6 +14,8 @@ import { Send, Loader2, Sparkles, Mic, BrainCircuit, Bot } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { MicButton } from "@/components/winkyx/mic-button";
 import ReactMarkdown from 'react-markdown';
+import { VoiceModeSelector, VoiceOptions, type VoiceOption } from "@/components/winkyx/voice-mode-selector";
+import { z } from "zod";
 
 type Message = {
   id: string;
@@ -32,6 +35,8 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [ultraMode, setUltraMode] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [selectedVoice, setSelectedVoice] = useState<VoiceOption>("Algenib");
   const [isListening, setIsListening] = useState(false);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -72,20 +77,20 @@ export default function Home() {
 
   // Function to speak text using the new TTS flow
   const speak = async (text: string) => {
-    if (!text) return;
+    if (!voiceMode || !text) return;
     try {
-      const { audioDataUri } = await textToSpeech({ textToSpeak: text });
+      const { audioDataUri } = await textToSpeech({ textToSpeak: text, voice: selectedVoice });
       if (audioRef.current && audioDataUri) {
         audioRef.current.src = audioDataUri;
         audioRef.current.play().catch(e => console.error("Audio playback failed:", e));
       }
     } catch (error) {
         console.error("Error generating speech:", error);
-        // Fallback to browser TTS
-        if ('speechSynthesis' in window) {
-            const utterance = new SpeechSynthesisUtterance(text);
-            window.speechSynthesis.speak(utterance);
-        }
+        toast({
+            variant: "destructive",
+            title: "Speech Generation Failed",
+            description: "Could not generate audio for the response.",
+        });
     }
   };
   
@@ -125,6 +130,10 @@ export default function Home() {
       recognitionRef.current = recognition;
     } else {
         console.warn("SpeechRecognition not supported in this browser.");
+        toast({
+            title: "Browser Not Supported",
+            description: "Your browser does not support the Web Speech API. Please try Chrome or Safari.",
+        });
     }
   }, [toast]);
   
@@ -168,7 +177,7 @@ export default function Home() {
         const { smartResponse } = await generateSmartResponse({
             voiceTranscription: userInput,
             ultraMode: ultraMode,
-            chatHistory: messages.slice(-10), // Send last 10 messages for context
+            chatHistory: messages.slice(-10).map(m => ({role: m.role as 'user' | 'assistant', content: m.content})),
         });
         responseContent = smartResponse;
       }
@@ -187,6 +196,7 @@ export default function Home() {
         description:
           "There was a problem generating a response. Please try again.",
       });
+      // remove the user message if the assistant failed to respond
       setMessages((prev) =>
         prev.filter((msg) => msg.id !== userMessage.id)
       );
@@ -219,6 +229,13 @@ export default function Home() {
           Jarvis Ultra v4
         </h1>
         <div className="flex items-center space-x-4">
+           <VoiceModeSelector 
+              selectedVoice={selectedVoice}
+              onVoiceChange={setSelectedVoice}
+              voiceMode={voiceMode}
+              onVoiceModeChange={setVoiceMode}
+              disabled={isGenerating}
+            />
            <Label htmlFor="ultra-mode" className="font-medium flex items-center gap-2">
             <Sparkles className="text-accent-foreground/80 w-4 h-4" />
             Ultra Mode
@@ -283,55 +300,67 @@ export default function Home() {
             onSubmit={handleSubmit}
             className="relative flex flex-col gap-2"
           >
-            <div className="relative flex items-center">
-              <Textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Talk to me, type to me, or hit Deep Research..."
-                className="w-full min-h-[60px] resize-none rounded-lg border-2 pr-28 py-3 px-4 text-base"
-                disabled={isGenerating || isListening}
-                aria-label="Your message"
-              />
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 flex gap-2">
-                  <MicButton
+             { voiceMode ? (
+                 <div className="flex justify-center items-center p-8">
+                    <MicButton
                       isListening={isListening}
                       onClick={handleListen}
                       disabled={isGenerating}
-                  />
-                  <Button
-                    type="submit"
-                    size="icon"
-                    className="w-12 h-12 rounded-full"
-                    disabled={isGenerating || !input.trim() || isListening}
-                    aria-label="Send message"
-                  >
-                    {isGenerating ? (
-                      <Loader2 className="h-6 w-6 animate-spin" />
-                    ) : (
-                      <Send className="h-6 w-6" />
-                    )}
-                  </Button>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleDeepResearch}
-                    disabled={isGenerating || !input.trim() || isListening}
-                    aria-label="Deep Research"
-                    className="gap-2"
-                >
-                    <BrainCircuit className="h-4 w-4" />
-                    Deep Research
-                </Button>
-            </div>
+                      className="w-24 h-24"
+                    />
+                 </div>
+             ) : (
+                <>
+                  <div className="relative flex items-center">
+                    <Textarea
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      placeholder="Talk to me, type to me, or hit Deep Research..."
+                      className="w-full min-h-[60px] resize-none rounded-lg border-2 pr-28 py-3 px-4 text-base"
+                      disabled={isGenerating || isListening}
+                      aria-label="Your message"
+                    />
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 flex gap-2">
+                        <MicButton
+                            isListening={isListening}
+                            onClick={handleListen}
+                            disabled={isGenerating}
+                        />
+                        <Button
+                          type="submit"
+                          size="icon"
+                          className="w-12 h-12 rounded-full"
+                          disabled={isGenerating || !input.trim() || isListening}
+                          aria-label="Send message"
+                        >
+                          {isGenerating ? (
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                          ) : (
+                            <Send className="h-6 w-6" />
+                          )}
+                        </Button>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                      <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleDeepResearch}
+                          disabled={isGenerating || !input.trim() || isListening}
+                          aria-label="Deep Research"
+                          className="gap-2"
+                      >
+                          <BrainCircuit className="h-4 w-4" />
+                          Deep Research
+                      </Button>
+                  </div>
+                </>
+             )
+            }
           </form>
         </div>
       </footer>
     </div>
   );
 }
-
-    

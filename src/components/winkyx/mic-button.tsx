@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -8,9 +9,10 @@ type MicButtonProps = {
   isListening: boolean;
   disabled?: boolean;
   onClick: () => void;
+  className?: string;
 };
 
-export function MicButton({ isListening, disabled, onClick }: MicButtonProps) {
+export function MicButton({ isListening, disabled, onClick, className }: MicButtonProps) {
   return (
     <Button
       type="button"
@@ -18,7 +20,8 @@ export function MicButton({ isListening, disabled, onClick }: MicButtonProps) {
       variant="outline"
       className={cn(
         "w-12 h-12 rounded-full transition-colors",
-        isListening && "bg-destructive text-destructive-foreground hover:bg-destructive/90 animate-pulse"
+        isListening && "bg-destructive text-destructive-foreground hover:bg-destructive/90 animate-pulse",
+        className
       )}
       onClick={onClick}
       disabled={disabled}
