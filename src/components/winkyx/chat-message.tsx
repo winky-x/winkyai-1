@@ -12,7 +12,7 @@ type Message = {
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
-        <div className="absolute -bottom-8 left-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="relative mt-2 flex items-center gap-1 transition-opacity">
             <Button variant="ghost" size="icon" className="w-7 h-7" onClick={onCopy} aria-label="Copy message">
                 <Copy className="w-4 h-4 text-muted-foreground" />
             </Button>
