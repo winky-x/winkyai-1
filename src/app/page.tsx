@@ -408,15 +408,17 @@ export default function Home() {
             onMouseEnter={() => setIsSidebarOpen(true)}
             onMouseLeave={() => setIsSidebarOpen(false)}
             className={cn(
-                "hidden md:flex md:flex-col border-r bg-background transition-all duration-300 ease-in-out",
-                isSidebarOpen ? "md:w-80" : "md:w-20"
+                "hidden md:flex flex-col border-r bg-background transition-all duration-300 ease-in-out",
+                isSidebarOpen ? "w-80" : "w-20"
         )}>
-         <div className={cn("p-4 flex items-center", isSidebarOpen ? "justify-between border-b" : "justify-center")}>
-            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="flex items-center gap-2 flex-shrink-0">
+         <div className={cn("p-4 flex items-center", isSidebarOpen ? "justify-between" : "justify-center")}>
+            <div className="flex items-center gap-2 flex-shrink-0">
                 <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
                  {isSidebarOpen && <h2 className="text-lg font-semibold">WinkyX</h2>}
-            </button>
+            </div>
         </div>
+        {!isSidebarOpen && <div className="border-b mx-2"></div>}
+        
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
              <button
                 onClick={createNewChat}
@@ -440,6 +442,8 @@ export default function Home() {
                 {isSidebarOpen && 'Search'}
              </button>
 
+             {isSidebarOpen && <div className="border-b mx-2 my-4"></div>}
+
              {isSidebarOpen && chats.map(chat => (
                 <button
                     key={chat.id}
@@ -455,7 +459,7 @@ export default function Home() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col relative">
+      <div className="flex-1 flex flex-col">
         <header className="p-2 border-b flex items-center justify-between md:hidden">
             <Sidebar />
             <h1 className="font-semibold text-lg">WinkyX</h1>
@@ -516,5 +520,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
