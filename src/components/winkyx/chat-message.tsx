@@ -1,6 +1,4 @@
 import { cn } from "@/lib/utils";
-import { WinkyXAvatar } from "./winky-x-avatar";
-import { UserAvatar } from "./user-avatar";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "../ui/button";
 import { Copy, RefreshCw, Speaker } from "lucide-react";
@@ -52,7 +50,7 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
         <div className={cn("max-w-[90%] flex flex-col", isUser ? "items-end" : "items-start")}>
             <div className={cn(
                 "relative px-4 py-2 rounded-2xl",
-                 isUser ? "bg-[#d2ecff] text-[#1a1a1a] rounded-br-none" : "bg-muted rounded-bl-none"
+                 isUser ? "bg-muted text-foreground rounded-br-none" : "bg-transparent rounded-bl-none"
                 )}
             >
                 {children ? (
