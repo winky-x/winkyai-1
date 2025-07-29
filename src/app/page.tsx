@@ -134,6 +134,8 @@ export default function Home() {
   useEffect(() => {
     if (chats.length > 0) {
         localStorage.setItem("chatHistory", JSON.stringify(chats));
+    } else {
+        localStorage.removeItem("chatHistory");
     }
   }, [chats]);
 
@@ -142,7 +144,6 @@ export default function Home() {
   }
 
   const activeChat = chats.find(chat => chat.id === activeChatId);
-
 
   return (
     <main className="flex h-screen w-full overflow-hidden">
