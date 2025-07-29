@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
 import { WinkyXAvatar } from "./winky-x-avatar";
-import { UserAvatar } from "./user-avatar";
 
 type Message = {
   id: string;
@@ -21,8 +20,7 @@ export function ChatMessage({ message, children }: { message: Message, children:
         {role === 'assistant' && <WinkyXAvatar />}
         <div
             className={cn(
-            "px-4 py-2 max-w-[90%] sm:max-w-[75%] rounded-2xl",
-            "prose prose-sm dark:prose-invert",
+            "px-4 py-2 max-w-[90%] sm:max-w-[75%] rounded-2xl prose prose-sm dark:prose-invert",
             role === "user"
                 ? "bg-primary text-primary-foreground"
                 : "bg-muted"
@@ -30,7 +28,8 @@ export function ChatMessage({ message, children }: { message: Message, children:
         >
             {children}
         </div>
-      {role === 'user' && <UserAvatar />}
     </div>
   );
 }
+
+    

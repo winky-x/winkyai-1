@@ -5,13 +5,18 @@ import { useState, useRef, useEffect, type FormEvent } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
-import { Send, Mic, Speaker, Menu, Plus } from "lucide-react";
+import { Send, Mic, Speaker, Menu, Plus, Camera, Upload, SlidersHorizontal, Search, Sparkles } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WinkyXAvatar } from "@/components/winkyx/winky-x-avatar";
 import Image from 'next/image';
+import { z } from "zod";
+
+const VoiceOptions = z.enum(['Algenib', 'Achernar']);
+export type VoiceOption = z.infer<typeof VoiceOptions>;
 
 type Message = {
   id: string;
@@ -24,9 +29,6 @@ type ChatSession = {
     name: string;
     messages: Message[];
 }
-
-type VoiceOption = 'Algenib' | 'Achernar';
-
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -44,7 +46,7 @@ export default function Home() {
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [selectedVoice, setSelectedVoice] = useState<VoiceOption>('Algenib');
-
+  const [voiceMode, setVoiceMode] = useState(true);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -86,7 +88,7 @@ export default function Home() {
   }, [input]);
 
   const speak = async (text: string) => {
-    if (!text) return;
+    if (!text || !voiceMode) return;
     try {
       const { audioDataUri } = await textToSpeech({ textToSpeak: text, voice: selectedVoice });
       if (audioRef.current && audioDataUri) {
@@ -152,6 +154,11 @@ export default function Home() {
     setActiveChatId(null);
   }
 
+  const handleQuickCommand = (command: string) => {
+    setInput(command);
+    handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, command);
+  }
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>, customInput?: string) => {
     e.preventDefault();
     const userInput = customInput || input.trim();
@@ -184,7 +191,6 @@ export default function Home() {
             chat.id === currentChatId ? {...chat, messages: [...chat.messages, userMessage]} : chat
         ));
     }
-
 
     try {
       const chatHistoryForApi = (newChatCreated 
@@ -231,6 +237,7 @@ export default function Home() {
       ));
       if (newChatCreated) {
         setActiveChatId(null);
+        setChats(prev => prev.filter(c => c.id !== currentChatId));
       }
 
     } finally {
@@ -276,11 +283,61 @@ export default function Home() {
     </Sheet>
   )
 
+  const InputActions = () => (
+    <div className="flex items-center gap-1">
+        {input.trim() ? (
+            <Button
+                type="submit"
+                size="icon"
+                className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
+                disabled={isGenerating}
+                aria-label="Send message"
+            >
+                <Send className="h-5 w-5" />
+            </Button>
+        ) : (
+            <>
+                <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className={`w-9 h-9 rounded-full flex-shrink-0 ${isListening ? 'listening-pulse bg-destructive text-destructive-foreground' : ''}`}
+                    onClick={handleListen}
+                    disabled={isGenerating}
+                    aria-label="Use microphone"
+                >
+                    <Mic className="h-5 w-5" />
+                </Button>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="w-9 h-9 rounded-full flex-shrink-0"
+                            disabled={isGenerating}
+                            aria-label="Toggle voice mode"
+                        >
+                            <SlidersHorizontal className="h-5 w-5" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => setVoiceMode(!voiceMode)}>
+                            {voiceMode ? "Disable Voice Mode" : "Enable Voice Mode"}
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </>
+        )}
+    </div>
+);
+
+
   return (
     <div className="flex h-screen bg-background text-foreground font-sans">
       <audio ref={audioRef} className="hidden" />
       
-      <div className="hidden md:flex md:flex-col md:w-80 border-r">
+      <aside className="hidden md:flex md:flex-col md:w-80 border-r bg-muted/30">
          <div className="p-4 border-b flex items-center justify-between">
             <h2 className="text-lg font-semibold">Chat History</h2>
             <Button variant="ghost" size="icon" onClick={createNewChat}>
@@ -289,12 +346,12 @@ export default function Home() {
         </div>
         <div className="flex-1 overflow-y-auto">
              {chats.map(chat => (
-                <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className={`block w-full text-left px-4 py-3 text-sm truncate ${activeChatId === chat.id ? 'bg-muted' : 'hover:bg-muted/50'}`}>
+                <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className={`block w-full text-left px-4 py-3 text-sm truncate ${activeChatId === chat.id ? 'bg-secondary' : 'hover:bg-secondary/50'}`}>
                     {chat.name}
                 </button>
             ))}
         </div>
-      </div>
+      </aside>
 
       <div className="flex-1 flex flex-col relative">
         <header className="p-4 border-b md:hidden">
@@ -359,13 +416,55 @@ export default function Home() {
              </ChatMessage>
           )}
         </main>
-
+        
         <div className="w-full px-4 pb-4">
           <div className="relative w-full max-w-3xl mx-auto">
+            {!activeChat && (
+              <div className="flex justify-center gap-2 mb-2">
+                <Button variant="outline" onClick={() => handleQuickCommand('!search ')}>
+                  <Search className="mr-2" /> Search the web
+                </Button>
+                 <Button variant="outline" onClick={() => handleQuickCommand('!summarize ')}>
+                  <Sparkles className="mr-2" /> Deep Research
+                </Button>
+              </div>
+            )}
             <form
               onSubmit={handleSubmit}
               className="flex items-end gap-2 p-3 rounded-2xl border bg-card shadow-lg"
             >
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                     <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
+                      <Plus />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem>
+                      <Upload className="mr-2" /> Upload Image
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                      <Camera className="mr-2" /> Take Photo
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                     <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
+                      <Sparkles />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onClick={() => handleQuickCommand('!search ')}>
+                        <Search className="mr-2" /> Search
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleQuickCommand('!summarize ')}>
+                        <Sparkles className="mr-2" /> Deep Research
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -377,41 +476,7 @@ export default function Home() {
                   disabled={isGenerating}
                   aria-label="Your message"
                 />
-                <div className="flex items-center gap-1">
-                    {isListening ? (
-                         <Button
-                            type="button"
-                            size="icon"
-                            variant="destructive"
-                            className="w-9 h-9 rounded-full flex-shrink-0"
-                            onClick={handleListen}
-                          >
-                            <Mic className="h-5 w-5" />
-                          </Button>
-                    ) : input.trim() ? (
-                      <Button
-                        type="submit"
-                        size="icon"
-                        className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
-                        disabled={isGenerating}
-                        aria-label="Send message"
-                      >
-                        <Send className="h-5 w-5" />
-                      </Button>
-                    ) : (
-                      <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="w-9 h-9 rounded-full flex-shrink-0"
-                          onClick={handleListen}
-                          disabled={isGenerating}
-                          aria-label="Use microphone"
-                      >
-                          <Mic className="h-5 w-5" />
-                      </Button>
-                    )}
-                </div>
+                <InputActions />
             </form>
           </div>
         </div>
@@ -419,3 +484,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
