@@ -241,9 +241,6 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   return (
     <>
         <header className="p-2 border-b flex items-center justify-between">
-            <Button variant="ghost" size="icon" onClick={onToggleSidebar}>
-                <Menu />
-            </Button>
             <h1 className="font-semibold text-lg">{activeChat?.name || 'WinkyX'}</h1>
             <Button variant="ghost" size="icon" onClick={onNewChat}>
                 <Plus />
