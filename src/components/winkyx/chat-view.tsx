@@ -1,0 +1,299 @@
+
+"use client";
+
+import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
+import { useToast } from "@/hooks/use-toast";
+import Image from "next/image";
+import { Send, Mic, Plus, Camera, File, BrainCircuit, Search, Speaker, Menu } from "lucide-react";
+import { ChatMessage } from "@/components/winkyx/chat-message";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { WinkyXAvatar } from "@/components/winkyx/winky-x-avatar";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import type { ChatSession, Message } from "@/lib/types";
+
+// SpeechRecognition type definition for browser compatibility
+declare global {
+  interface Window {
+    webkitSpeechRecognition: any;
+  }
+}
+
+const ChatEmptyState = () => (
+    <div className="flex flex-col items-center justify-center h-full text-center px-4">
+        <div className="mb-4">
+            <WinkyXAvatar size="lg"/>
+        </div>
+        <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
+            How can I help you today?
+        </h1>
+    </div>
+);
+
+
+type ChatViewProps = {
+    activeChat: ChatSession | undefined;
+    isGenerating: boolean;
+    speakMode: boolean;
+    onSpeakModeChange: (value: boolean) => void;
+    onMessageSubmit: (params: { userInput: string, ultraMode?: boolean }) => Promise<void>;
+    onSpeak: (text: string) => Promise<void>;
+    onNewChat: () => void;
+    onToggleSidebar: () => void;
+}
+
+export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChange, onMessageSubmit, onSpeak, onNewChat, onToggleSidebar }: ChatViewProps) {
+  const [input, setInput] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const { toast } = useToast();
+
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const recognitionRef = useRef<any>(null);
+  const longPressTimerRef = useRef<NodeJS.Timeout>();
+
+  const handleSubmit = useCallback((e: FormEvent<HTMLFormElement> | { preventDefault: () => void }, { voiceTranscription, ultraMode = false }: { voiceTranscription: string; ultraMode?: boolean }) => {
+    e.preventDefault();
+    const userInput = voiceTranscription.trim();
+    if (!userInput) return;
+    setInput("");
+    onMessageSubmit({ userInput, ultraMode });
+  }, [onMessageSubmit]);
+
+  // Setup SpeechRecognition
+  useEffect(() => {
+    if ('webkitSpeechRecognition' in window) {
+      const recognition = new window.webkitSpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => setIsListening(true);
+      recognition.onend = () => setIsListening(false);
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setInput(transcript);
+        handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, {voiceTranscription: transcript, ultraMode: false});
+      };
+      recognition.onerror = (event: any) => {
+        console.error("Speech recognition error:", event.error);
+        toast({
+            variant: "destructive",
+            title: "Speech Recognition Error",
+            description: `An error occurred: ${event.error}. Please ensure microphone permissions are granted.`,
+        });
+        setIsListening(false);
+      };
+      recognitionRef.current = recognition;
+    } else {
+        console.warn("SpeechRecognition not supported in this browser.");
+    }
+  }, [toast, handleSubmit]);
+
+  const handleListen = () => {
+    if (!recognitionRef.current) {
+        toast({
+            title: "Browser Not Supported",
+            description: "Your browser does not support the Web Speech API. Please try Chrome or Safari.",
+        });
+        return;
+    }
+    if (isListening) {
+      recognitionRef.current?.stop();
+    } else {
+      recognitionRef.current?.start();
+    }
+  };
+
+
+  const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
+    handleSubmit(e, { voiceTranscription: input });
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!isGenerating && input.trim()) {
+        handleFormSubmit(e as any);
+      }
+    }
+  };
+
+  const handleSendLongPressStart = () => {
+    longPressTimerRef.current = setTimeout(() => {
+        toast({ title: "Deep Research Mode Activated", description: "Your next message will use enhanced search." });
+        handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, { voiceTranscription: input, ultraMode: true });
+    }, 700); // 700ms for long press
+  };
+
+  const handleSendLongPressEnd = () => {
+    if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+    }
+  };
+
+  // Scroll to the bottom of the chat on new messages
+  useEffect(() => {
+    chatContainerRef.current?.scrollTo({
+      top: chatContainerRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [activeChat?.messages]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (textarea) {
+      textarea.style.height = "auto";
+      const scrollHeight = textarea.scrollHeight;
+      const maxHeight = 200; 
+      textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
+    }
+  }, [input]);
+  
+  const InputActions = () => {
+    const hasText = input.trim().length > 0;
+    
+    return (
+        <div className="flex items-center justify-between w-full">
+            <div className="flex items-center gap-2">
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
+                            <Plus className="h-5 w-5"/>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="mb-2">
+                        <DropdownMenuItem><Camera className="mr-2 h-4 w-4"/> Take Photo</DropdownMenuItem>
+                        <DropdownMenuItem><File className="mr-2 h-4 w-4"/> Upload File</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
+                {!hasText && !activeChat && (
+                <>
+                    <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
+                        <BrainCircuit className="mr-2 h-4 w-4"/> Deep Research
+                    </Button>
+                    <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Search", ultraMode: false })}>
+                        <Search className="mr-2 h-4 w-4"/> Search
+                    </Button>
+                </>
+               )}
+            </div>
+
+            <div className="flex items-center gap-2">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
+                            <Speaker className="h-5 w-5"/>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="mb-2 w-64 p-4">
+                        <div className="flex items-center justify-between">
+                            <Label htmlFor="speak-mode" className="font-medium">
+                                Speak Mode
+                            </Label>
+                            <Switch
+                                id="speak-mode"
+                                checked={speakMode}
+                                onCheckedChange={onSpeakModeChange}
+                                aria-label="Toggle automatic voice replies"
+                            />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2">Replies will be spoken aloud automatically.</p>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
+                {hasText ? (
+                     <Button
+                        type="submit"
+                        size="icon"
+                        className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
+                        disabled={isGenerating}
+                        aria-label="Send message"
+                        onMouseDown={handleSendLongPressStart}
+                        onMouseUp={handleSendLongPressEnd}
+                        onTouchStart={handleSendLongPressStart}
+                        onTouchEnd={handleSendLongPressEnd}
+                    >
+                        <Send className="h-4 w-4" />
+                    </Button>
+                ) : (
+                    <Button
+                        type="button"
+                        size="icon"
+                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border ${isListening ? 'listening-pulse' : ''}`}
+                        onClick={handleListen}
+                        disabled={isGenerating}
+                        aria-label="Use microphone"
+                    >
+                        <Mic className="h-5 w-5" />
+                    </Button>
+                )}
+            </div>
+        </div>
+    );
+  };
+
+  return (
+    <>
+        <header className="p-2 border-b flex items-center justify-between">
+            <Button variant="ghost" size="icon" onClick={onToggleSidebar}>
+                <Menu />
+            </Button>
+            <h1 className="font-semibold text-lg">{activeChat?.name || 'WinkyX'}</h1>
+            <Button variant="ghost" size="icon" onClick={onNewChat}>
+                <Plus />
+            </Button>
+        </header>
+
+        <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
+          {!activeChat ? (
+            <ChatEmptyState />
+          ) : (
+            <>
+                <div className="prose prose-sm dark:prose-invert max-w-none">
+                {activeChat.messages.map((message) => (
+                    <ChatMessage key={message.id} message={message} onSpeak={() => onSpeak(message.content)} />
+                ))}
+                </div>
+                 {isGenerating && (
+                    <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}} onSpeak={() => {}}>
+                        <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.3s]"></div>
+                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.15s]"></div>
+                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse"></div>
+                        </div>
+                    </ChatMessage>
+                )}
+            </>
+          )}
+        </main>
+        
+        <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
+            <div className="relative w-full max-w-3xl mx-auto">
+                <form
+                onSubmit={handleFormSubmit}
+                className="flex flex-col gap-2 p-3 rounded-2xl border bg-card shadow-lg"
+                >
+                    <textarea
+                        ref={textareaRef}
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Message WinkyX..."
+                        className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base p-0"
+                        rows={1}
+                        disabled={isGenerating}
+                        aria-label="Message WinkyX..."
+                    />
+                    <InputActions />
+                </form>
+            </div>
+        </div>
+      </>
+  );
+}
