@@ -12,16 +12,17 @@ export function ChatMessage({ message, children }: { message: Message, children:
   return (
     <div
       className={cn(
-        "flex items-start gap-4 my-4 w-full"
+        "flex items-start gap-4 my-6",
+        role === "user" ? "justify-end" : "justify-start"
       )}
     >
       <div
         className={cn(
-          "p-4 max-w-[90%]",
+          "p-4 max-w-[90%] rounded-2xl",
           "prose prose-sm dark:prose-invert",
           role === "user"
-            ? "bg-secondary text-secondary-foreground ml-auto rounded-l-xl rounded-t-xl"
-            : "bg-transparent text-foreground rounded-r-xl rounded-t-xl"
+            ? "bg-secondary text-secondary-foreground"
+            : "bg-transparent text-foreground"
         )}
       >
         {children}
