@@ -415,21 +415,27 @@ export default function Home() {
                 "hidden md:flex flex-col border-r bg-background transition-all duration-300 ease-in-out",
                 isSidebarOpen ? "w-80" : "w-20"
         )}>
-         <div className="p-4 flex items-center justify-between">
+        <div className="p-4 flex items-center justify-between border-b">
             <div className={cn("flex items-center gap-2", !isSidebarOpen && "justify-center w-full")}>
-                 <button onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
+                <button onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
                     <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
                 </button>
             </div>
-             {isSidebarOpen && (
-                <Button variant="ghost" size="icon" onClick={createNewChat}>
-                    <Plus />
-                </Button>
-            )}
         </div>
         
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
-            {isSidebarOpen && <span className="px-3 text-xs font-semibold text-muted-foreground">Chats</span>}
+            <button
+                onClick={createNewChat}
+                className={cn(
+                    'flex items-center gap-2 w-full text-left px-3 py-2 text-sm truncate rounded-md hover:bg-muted',
+                    !activeChatId && 'bg-primary/10 text-primary font-semibold'
+                )}
+            >
+                <Plus className="w-4 h-4" />
+                {isSidebarOpen && 'New Chat'}
+            </button>
+
+            {isSidebarOpen && chats.length > 0 && <span className="px-3 text-xs font-semibold text-muted-foreground">Chats</span>}
 
             {isSidebarOpen ? (
                 chats.map(chat => (
