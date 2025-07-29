@@ -4,10 +4,10 @@
 
 @layer base {
   :root {
-    --background: 240 5.9% 90%; /* Light mode background */
+    --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
 
-    --card: 0 0% 100%; /* Input bar light background */
+    --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
  
     --popover: 0 0% 100%;
@@ -19,7 +19,7 @@
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
  
-    --muted: 210 40% 96.1%; /* AI message bg light */
+    --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
  
     --accent: 210 40% 96.1%;
@@ -36,10 +36,10 @@
   }
  
   .dark {
-    --background: 222.2 4.9% 19%; /* Dark mode background */
+    --background: 222.2 84% 4.9%;
     --foreground: 210 40% 98%;
  
-    --card: 224 7.1% 21%; /* Input bar dark background */
+    --card: 222.2 84% 4.9%;
     --card-foreground: 210 40% 98%;
  
     --popover: 222.2 84% 4.9%;
@@ -51,7 +51,7 @@
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
  
-    --muted: 217.2 32.6% 17.5%; /* AI message bg dark */
+    --muted: 217.2 32.6% 17.5%;
     --muted-foreground: 215 20.2% 65.1%;
  
     --accent: 217.2 32.6% 17.5%;

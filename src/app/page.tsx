@@ -5,6 +5,7 @@ import { useState, useRef, useEffect, type FormEvent, useCallback } from "react"
 import { useToast } from "@/hooks/use-toast";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
+import Image from "next/image";
 import { Send, Mic, Plus, Settings, Camera, Search, BrainCircuit, File, Speaker, X } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,7 @@ export default function Home() {
   const recognitionRef = useRef<any>(null);
 
   const longPressTimerRef = useRef<NodeJS.Timeout>();
-
+  
   const speak = useCallback(async (text: string) => {
     if (!text) return;
     try {
@@ -287,7 +288,7 @@ export default function Home() {
     <Sheet>
         <SheetTrigger asChild>
              <Button variant="ghost" size="icon" className="absolute top-4 left-4 md:hidden">
-                <Settings className="h-6 w-6" />
+                <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
             </Button>
         </SheetTrigger>
         <SheetContent side="left" className="w-full sm:w-80 p-0">
