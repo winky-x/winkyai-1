@@ -1,7 +1,7 @@
 
 "use client";
 
-import { ChatSession } from "@/lib/types";
+import type { ChatSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Plus, Search } from "lucide-react";
 import Image from "next/image";
@@ -15,15 +15,14 @@ type SidebarProps = {
     onNewChat: () => void;
     onChatSelect: (id: string) => void;
     onToggleSidebar: () => void;
+    userName: string;
 };
 
-export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatSelect, onToggleSidebar }: SidebarProps) {
-    const userName = "User Name";
-
+export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatSelect, onToggleSidebar, userName }: SidebarProps) {
     return (
         <div className={cn(
-            "flex flex-col bg-background text-foreground transition-all duration-300 ease-in-out h-full",
-            isSidebarOpen ? "w-80 min-w-[320px]" : "w-20 min-w-[80px]"
+            "flex flex-col bg-background text-foreground transition-all duration-300 ease-in-out h-full border-r",
+            isSidebarOpen ? "w-[260px] min-w-[260px]" : "w-20 min-w-[80px]"
         )}>
             <div className="p-4 flex items-center justify-between h-[65px]">
                 <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
@@ -31,11 +30,6 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         <Image src="/logo-black.png" alt="WinkyX Logo" width={24} height={24} className="dark:hidden" />
                         <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} className="hidden dark:inline" />
                     </button>
-                    {isSidebarOpen && (
-                         <Button variant="ghost" className="w-full justify-start gap-2" onClick={onNewChat}>
-                            <Plus /> New Chat
-                        </Button>
-                    )}
                 </div>
             </div>
             
@@ -62,29 +56,29 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                     </div>
                  )}
 
-                {isSidebarOpen && chats.length > 0 && <span className="px-3 pt-4 text-xs font-semibold text-muted-foreground">Chats</span>}
+                {isSidebarOpen && (
+                    <>
+                        <Button variant="ghost" className="w-full justify-start gap-2" onClick={onNewChat}>
+                           <Plus /> New Chat
+                        </Button>
+                        {chats.length > 0 && <span className="px-3 pt-4 text-xs font-semibold text-muted-foreground">Chats</span>}
+                    </>
+                )}
+
 
                 <div className="flex flex-col space-y-1">
-                    {isSidebarOpen ? (
-                        chats.map(chat => (
-                            <button
-                                key={chat.id}
-                                onClick={() => onChatSelect(chat.id)}
-                                className={cn(
-                                    'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md',
-                                    activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'
-                                )}
-                            >
-                               {chat.name}
-                            </button>
-                        ))
-                    ) : (
-                        chats.map(chat => (
-                            <button key={chat.id} onClick={() => onChatSelect(chat.id)} className="p-2 rounded-full hover:bg-muted mx-auto block" aria-label={chat.name}>
-                                {(chat.name || "??").substring(0, 2).toUpperCase()}
-                            </button>
-                        ))
-                    )}
+                    {isSidebarOpen && chats.map(chat => (
+                        <button
+                            key={chat.id}
+                            onClick={() => onChatSelect(chat.id)}
+                            className={cn(
+                                'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md',
+                                activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'
+                            )}
+                        >
+                           {chat.name}
+                        </button>
+                    ))}
                 </div>
             </div>
 
