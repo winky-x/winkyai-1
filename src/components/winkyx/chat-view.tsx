@@ -71,7 +71,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
 
     const InputActions = () => (
         <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
@@ -339,5 +339,3 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
       </div>
   );
 }
-
-    
