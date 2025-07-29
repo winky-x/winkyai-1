@@ -8,8 +8,8 @@ type Message = {
   content: string;
 };
 
-export function ChatMessage({ message }: { message: Message }) {
-  const { role, content } = message;
+export function ChatMessage({ message, children }: { message: Message, children: React.ReactNode }) {
+  const { role } = message;
 
   return (
     <div
@@ -21,15 +21,16 @@ export function ChatMessage({ message }: { message: Message }) {
       {role === "assistant" && <WinkyXAvatar />}
       <div
         className={cn(
-          "rounded-xl p-4 max-w-[80%]",
+          "rounded-xl p-4 max-w-[80%] prose prose-sm dark:prose-invert",
           role === "user"
             ? "bg-primary text-primary-foreground"
             : "bg-card border"
         )}
       >
-        <p className="whitespace-pre-wrap leading-relaxed">{content}</p>
+        {children}
       </div>
       {role === "user" && <UserAvatar />}
     </div>
   );
 }
+`

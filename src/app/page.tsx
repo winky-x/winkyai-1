@@ -8,9 +8,11 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
-import { Send, Loader2, Sparkles, Mic } from "lucide-react";
+import { textToSpeech } from "@/ai/flows/text-to-speech";
+import { Send, Loader2, Sparkles, Mic, BrainCircuit, Bot } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { MicButton } from "@/components/winkyx/mic-button";
+import ReactMarkdown from 'react-markdown';
 
 type Message = {
   id: string;
@@ -29,9 +31,10 @@ export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [roastMode, setRoastMode] = useState(false);
+  const [ultraMode, setUltraMode] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const { toast } = useToast();
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -48,7 +51,7 @@ export default function Home() {
           id: "init",
           role: "assistant",
           content:
-            "Hey there! I'm WinkyX, your personal voice alchemist. What's on your mind? I'm listening...",
+            "Hey legend 👋 I’m WinkyX Ultra V4 — your search-slaying, voice-crackling, idea-bending AI sidekick. Talk to me, type to me, or hit Deep Research — I got your back!",
         },
       ]);
     }
@@ -67,16 +70,22 @@ export default function Home() {
     });
   }, [messages]);
 
-  // Function to speak text using browser's TTS
-  const speak = (text: string) => {
-    if ('speechSynthesis' in window) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices();
-      utterance.voice = voices.find(v => v.name.includes('Google') && v.lang.startsWith('en')) || voices[0] || null;
-      utterance.pitch = 1;
-      utterance.rate = 1;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(utterance);
+  // Function to speak text using the new TTS flow
+  const speak = async (text: string) => {
+    if (!text) return;
+    try {
+      const { audioDataUri } = await textToSpeech({ textToSpeak: text });
+      if (audioRef.current && audioDataUri) {
+        audioRef.current.src = audioDataUri;
+        audioRef.current.play().catch(e => console.error("Audio playback failed:", e));
+      }
+    } catch (error) {
+        console.error("Error generating speech:", error);
+        // Fallback to browser TTS
+        if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            window.speechSynthesis.speak(utterance);
+        }
     }
   };
   
@@ -86,6 +95,7 @@ export default function Home() {
     if (lastMessage?.role === 'assistant') {
       speak(lastMessage.content);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
 
   // Setup SpeechRecognition
@@ -96,16 +106,11 @@ export default function Home() {
       recognition.interimResults = false;
       recognition.lang = 'en-US';
 
-      recognition.onstart = () => {
-        setIsListening(true);
-      };
-      recognition.onend = () => {
-        setIsListening(false);
-      };
+      recognition.onstart = () => setIsListening(true);
+      recognition.onend = () => setIsListening(false);
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
         setInput(transcript);
-        // Automatically submit the form after transcription
         setTimeout(() => formRef.current?.requestSubmit(), 100);
       };
       recognition.onerror = (event: any) => {
@@ -131,8 +136,9 @@ export default function Home() {
     }
   };
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = async (e: FormEvent<HTMLFormElement> | {deepResearch: boolean}) => {
+    if ('preventDefault' in e) e.preventDefault();
+    
     const userInput = input.trim();
     if (!userInput) return;
 
@@ -144,14 +150,15 @@ export default function Home() {
       role: "user",
       content: userInput,
     };
-    setMessages((prev) => [...prev, userMessage]);
+    const currentChatHistory = [...messages, userMessage];
+    setMessages(currentChatHistory);
 
     try {
-      // Use the RAG flow if the user's query sounds like a question needing real-time info.
-      const isQuestion = userInput.toLowerCase().match(/^(who|what|when|where|why|how|which|tell me about)/) || userInput.endsWith('?');
       let responseContent = "";
+      const isDeepResearch = 'deepResearch' in e && e.deepResearch;
+      const isCommand = userInput.startsWith('!');
 
-      if(isQuestion) {
+      if (isDeepResearch || (userInput.toLowerCase().match(/^(who|what|when|where|why|how|which|tell me about)/) && !isCommand)) {
         const { knowledge } = await acquireKnowledgeFromVoiceInput({
             voiceInput: userInput,
         });
@@ -159,7 +166,8 @@ export default function Home() {
       } else {
         const { smartResponse } = await generateSmartResponse({
             voiceTranscription: userInput,
-            humorMode: roastMode,
+            ultraMode: ultraMode,
+            chatHistory: messages.slice(-10), // Send last 10 messages for context
         });
         responseContent = smartResponse;
       }
@@ -178,7 +186,6 @@ export default function Home() {
         description:
           "There was a problem generating a response. Please try again.",
       });
-      // Rollback the user message on failure
       setMessages((prev) =>
         prev.filter((msg) => msg.id !== userMessage.id)
       );
@@ -186,6 +193,12 @@ export default function Home() {
       setIsGenerating(false);
     }
   };
+
+  const handleDeepResearch = () => {
+    if (!isGenerating && input.trim()) {
+        handleSubmit({ deepResearch: true });
+    }
+  }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -198,21 +211,23 @@ export default function Home() {
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground font-body">
+      <audio ref={audioRef} className="hidden" />
       <header className="flex items-center justify-between p-4 border-b shadow-sm shrink-0">
-        <h1 className="text-2xl font-bold font-headline text-primary">
-          Jarvis Ultra v4
+        <h1 className="text-2xl font-bold font-headline text-primary flex items-center gap-2">
+          <Bot />
+          WinkyX Ultra v4
         </h1>
-        <div className="flex items-center space-x-3">
-          <Label htmlFor="roast-mode" className="font-medium flex items-center gap-2">
+        <div className="flex items-center space-x-4">
+           <Label htmlFor="ultra-mode" className="font-medium flex items-center gap-2">
             <Sparkles className="text-accent-foreground/80 w-4 h-4" />
-            Roast Mode
+            Ultra Mode
           </Label>
           <Switch
-            id="roast-mode"
-            checked={roastMode}
-            onCheckedChange={setRoastMode}
+            id="ultra-mode"
+            checked={ultraMode}
+            onCheckedChange={setUltraMode}
             disabled={isGenerating}
-            aria-label="Toggle roast mode"
+            aria-label="Toggle ultra intelligent mode"
           />
         </div>
       </header>
@@ -223,8 +238,34 @@ export default function Home() {
       >
         <div className="max-w-4xl mx-auto w-full">
           {messages.map((message) => (
-            <ChatMessage key={message.id} message={message} />
+             <ChatMessage key={message.id} message={message}>
+                <ReactMarkdown
+                    components={{
+                        h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-2" {...props} />,
+                        h2: ({node, ...props}) => <h2 className="text-xl font-bold my-2" {...props} />,
+                        ul: ({node, ...props}) => <ul className="list-disc pl-5 my-2" {...props} />,
+                        ol: ({node, ...props}) => <ol className="list-decimal pl-5 my-2" {...props} />,
+                        p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed" {...props} />,
+                        code: ({node, inline, className, children, ...props}) => {
+                          const match = /language-(\w+)/.exec(className || '')
+                          return !inline ? (
+                            <pre className="bg-muted p-2 rounded-md my-2 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
+                          ) : (
+                            <code className="bg-muted px-1 rounded-md" {...props}>{children}</code>
+                          )
+                        }
+                    }}
+                >
+                    {message.content}
+                </ReactMarkdown>
+            </ChatMessage>
           ))}
+          {isGenerating && (
+             <div className="flex justify-center items-center gap-2 text-muted-foreground animate-pulse">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>WinkyX is thinking...</span>
+            </div>
+          )}
           {isListening && (
             <div className="flex justify-center items-center gap-2 text-muted-foreground animate-pulse">
                 <Mic className="w-4 h-4" />
@@ -239,35 +280,50 @@ export default function Home() {
           <form
             ref={formRef}
             onSubmit={handleSubmit}
-            className="relative flex items-center gap-2"
+            className="relative flex flex-col gap-2"
           >
-            <Textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="What's on your mind? I'm listening..."
-              className="w-full min-h-[60px] resize-none rounded-lg border-2 pr-28 py-3 px-4 text-base"
-              disabled={isGenerating || isListening}
-              aria-label="Your message"
-            />
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 flex gap-2">
-                <MicButton
-                    isListening={isListening}
-                    onClick={handleListen}
-                    disabled={isGenerating}
-                />
+            <div className="relative flex items-center">
+              <Textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Talk to me, type to me, or hit Deep Research..."
+                className="w-full min-h-[60px] resize-none rounded-lg border-2 pr-28 py-3 px-4 text-base"
+                disabled={isGenerating || isListening}
+                aria-label="Your message"
+              />
+              <div className="absolute right-4 top-1/2 -translate-y-1/2 flex gap-2">
+                  <MicButton
+                      isListening={isListening}
+                      onClick={handleListen}
+                      disabled={isGenerating}
+                  />
+                  <Button
+                    type="submit"
+                    size="icon"
+                    className="w-12 h-12 rounded-full"
+                    disabled={isGenerating || !input.trim() || isListening}
+                    aria-label="Send message"
+                  >
+                    {isGenerating ? (
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                    ) : (
+                      <Send className="h-6 w-6" />
+                    )}
+                  </Button>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
                 <Button
-                  type="submit"
-                  size="icon"
-                  className="w-12 h-12 rounded-full"
-                  disabled={isGenerating || !input.trim() || isListening}
-                  aria-label="Send message"
+                    type="button"
+                    variant="outline"
+                    onClick={handleDeepResearch}
+                    disabled={isGenerating || !input.trim() || isListening}
+                    aria-label="Deep Research"
+                    className="gap-2"
                 >
-                  {isGenerating ? (
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  ) : (
-                    <Send className="h-6 w-6" />
-                  )}
+                    <BrainCircuit className="h-4 w-4" />
+                    Deep Research
                 </Button>
             </div>
           </form>
@@ -276,3 +332,4 @@ export default function Home() {
     </div>
   );
 }
+`
