@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, type FormEvent } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
-import { Send, Mic, Speaker, Menu, Plus, Camera, Upload, SlidersHorizontal, Search, Sparkles } from "lucide-react";
+import { Send, Mic, Speaker, Menu, Plus, Camera, Upload, Search, Sparkles } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "@/components/ui/button";
@@ -314,11 +314,11 @@ export default function Home() {
                             type="button"
                             size="icon"
                             variant="ghost"
-                            className="w-9 h-9 rounded-full flex-shrink-0"
+                            className={`w-9 h-9 rounded-full flex-shrink-0 ${voiceMode ? 'bg-muted' : ''}`}
                             disabled={isGenerating}
                             aria-label="Toggle voice mode"
                         >
-                            <SlidersHorizontal className="h-5 w-5" />
+                            <Speaker className="h-5 w-5" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
