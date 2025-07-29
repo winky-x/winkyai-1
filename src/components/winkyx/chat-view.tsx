@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Camera, File, BrainCircuit, Search } from "lucide-react";
+import { Send, Camera, File, Search } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -40,13 +40,30 @@ const TelescopeIcon = (props: React.SVGProps<SVGSVGElement>) => (
     </svg>
 );
 
+const welcomeHeadings = [
+    "How can I help you today?",
+    "What can I help you create?",
+    "Ask me anything...",
+    "Let's build something amazing.",
+    "Your creative partner is here.",
+    "What's on your mind?",
+    "Ready to explore some ideas?",
+    "Hello! How can I assist?",
+    "Got a question? I've got answers.",
+    "Let's get started.",
+    "What are we working on today?",
+    "How can I make your day better?",
+    "Your wish is my command.",
+    "Ready for some AI magic?",
+    "Let the brainstorming begin!"
+  ];
 
-const ChatEmptyState = ({ children }: { children: React.ReactNode }) => (
+const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, heading: string }) => (
     <div className="flex flex-col items-center justify-center h-full text-center px-4">
         <div className="mb-4">
         </div>
         <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
-            How can I help you today?
+            {heading}
         </h1>
         <div className="w-full max-w-3xl mt-8">
             {children}
@@ -85,14 +102,14 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
                 </DropdownMenu>
 
                 {!hasText && !activeChat && (
-                <>
+                <div className="flex items-center gap-1">
                     <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
                         <TelescopeIcon className="mr-1 h-4 w-4"/> Deep Research
                     </Button>
                     <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Search", ultraMode: false })}>
                         <Search className="mr-1 h-4 w-4"/> Search
                     </Button>
-                </>
+                </div>
                )}
             </div>
 
@@ -186,6 +203,11 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const { toast } = useToast();
+  const [welcomeHeading, setWelcomeHeading] = useState(welcomeHeadings[0]);
+
+  useEffect(() => {
+    setWelcomeHeading(welcomeHeadings[Math.floor(Math.random() * welcomeHeadings.length)]);
+  }, []);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
@@ -308,7 +330,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
 
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
           {!activeChat ? (
-            <ChatEmptyState>
+            <ChatEmptyState heading={welcomeHeading}>
                 <ChatInput {...chatInputProps} />
             </ChatEmptyState>
           ) : (
