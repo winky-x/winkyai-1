@@ -13,7 +13,6 @@ import { Send, Loader2, Sparkles, Mic, Bot, Speaker } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import ReactMarkdown from 'react-markdown';
 import { z } from "zod";
-import { VoiceOption } from "@/components/winkyx/voice-mode-selector";
 
 type Message = {
   id: string;
@@ -21,8 +20,9 @@ type Message = {
   content: string;
 };
 
-// Moved from text-to-speech.ts to avoid "use server" export error
 export const VoiceOptions = z.enum(['Algenib', 'Achernar']);
+export type VoiceOption = z.infer<typeof VoiceOptions>;
+
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -38,6 +38,7 @@ export default function Home() {
   const [ultraMode, setUltraMode] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isVoiceChatMode, setIsVoiceChatMode] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [selectedVoice, setSelectedVoice] = useState<VoiceOption>('Algenib');
@@ -258,12 +259,6 @@ export default function Home() {
     }
   };
   
-  const suggestedPrompts = [
-    "What's the best free AI IDE for React Native?",
-    "Write a short, funny poem about a programmer who loves coffee.",
-    "Explain the concept of 'serverless' in simple terms."
-  ];
-
   if (isVoiceChatMode) {
     return (
         <div className="flex flex-col h-screen bg-background text-foreground font-body items-center justify-center p-4 relative">
@@ -299,25 +294,6 @@ export default function Home() {
   return (
     <div className="flex flex-col h-screen bg-background text-foreground font-body">
       <audio ref={audioRef} className="hidden" />
-      <header className="flex items-center justify-between p-4 border-b shrink-0 bg-card/80 backdrop-blur-sm">
-        <h1 className="text-xl font-bold font-headline text-primary flex items-center gap-2">
-          <Bot />
-          Jarvis Ultra v4
-        </h1>
-        <div className="flex items-center space-x-4">
-           <Label htmlFor="ultra-mode" className="font-medium flex items-center gap-2 text-sm">
-            <Sparkles className="text-primary/80 w-4 h-4" />
-            Ultra Mode
-          </Label>
-          <Switch
-            id="ultra-mode"
-            checked={ultraMode}
-            onCheckedChange={setUltraMode}
-            disabled={isGenerating}
-            aria-label="Toggle ultra intelligent mode"
-          />
-        </div>
-      </header>
       
       <div className="flex-1 w-full max-w-4xl mx-auto flex flex-col relative">
         <main
@@ -325,9 +301,8 @@ export default function Home() {
           className="flex-1 p-6 pb-32 overflow-y-auto" // Added padding-bottom
         >
           {messages.length === 0 ? (
-            <div className="text-center pt-8 pb-16">
-              <h1 className="text-5xl font-bold font-headline text-primary mb-4">Jarvis Ultra v4</h1>
-              <p className="text-lg text-muted-foreground max-w-2xl mx-auto">Hey legend 👋 I’m Jarvis — your search-slaying, voice-crackling, idea-bending AI sidekick. Talk to me, type to me, or hit Deep Research — I got your back!</p>
+            <div className="text-center pt-8 pb-16 flex flex-col items-center justify-center h-full">
+              <h1 className="text-4xl font-bold mb-8">What can I help with?</h1>
             </div>
           ) : (
             <div className="w-full">
@@ -356,7 +331,7 @@ export default function Home() {
                               code: ({node, inline, className, children, ...props}) => {
                                 const match = /language-(\w+)/.exec(className || '')
                                 return !inline ? (
-                                  <div className="my-4 rounded-md bg-card/50 border">
+                                  <div className="my-4 rounded-md bg-muted/50 border">
                                     <div className="flex items-center justify-between px-3 py-1 bg-muted/50 rounded-t-md">
                                         <span className="text-xs text-muted-foreground">{match ? match[1] : ''}</span>
                                     </div>
@@ -377,26 +352,16 @@ export default function Home() {
           )}
           {isGenerating && (
              <div className="flex items-center gap-3 animate-pulse px-6">
-                <div className="w-10 h-10 rounded-full bg-card border flex-shrink-0"></div>
                 <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-card rounded w-3/4"></div>
-                    <div className="h-4 bg-card rounded w-1/2"></div>
+                    <div className="h-4 bg-muted rounded w-3/4"></div>
+                    <div className="h-4 bg-muted rounded w-1/2"></div>
                 </div>
             </div>
           )}
         </main>
 
-        <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-background via-background to-transparent">
+        <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-background via-background/80 to-transparent">
             <div className="w-full max-w-3xl mx-auto px-4 pb-4">
-               {messages.length === 0 && (
-                <div className="mb-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {suggestedPrompts.map((prompt, i) => (
-                        <button key={i} onClick={() => setInput(prompt)} className="w-full text-left p-3 bg-card border rounded-lg hover:bg-muted transition-colors text-sm text-foreground">
-                            {prompt}
-                        </button>
-                    ))}
-                </div>
-               )}
               <div className="relative">
                 <form
                   onSubmit={handleSubmit}
@@ -407,28 +372,18 @@ export default function Home() {
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      placeholder="Message Jarvis..."
+                      placeholder="Ask anything"
                       className="w-full max-h-48 resize-none bg-transparent focus:outline-none text-base p-2"
                       rows={1}
                       disabled={isGenerating}
                       aria-label="Your message"
                     />
                     <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={handleDeepResearch}
-                          disabled={isGenerating || !input.trim()}
-                          aria-label="Deep research"
-                        >
-                          Deep Research
-                        </Button>
                         {input.trim() ? (
                           <Button
                             type="submit"
                             size="icon"
-                            className="w-9 h-9 rounded-full bg-primary hover:bg-primary/90"
+                            className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                             disabled={isGenerating || !input.trim()}
                             aria-label="Send message"
                           >
@@ -438,7 +393,8 @@ export default function Home() {
                           <Button
                               type="button"
                               size="icon"
-                              className="w-9 h-9 rounded-full bg-primary hover:bg-primary/90"
+                              variant="ghost"
+                              className="w-9 h-9 rounded-full"
                               onClick={handleListen}
                               disabled={isGenerating}
                               aria-label="Use microphone"
@@ -456,5 +412,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
