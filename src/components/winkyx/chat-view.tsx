@@ -4,7 +4,7 @@
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import Image from "next/image";
-import { Send, Mic, Plus, Camera, File, BrainCircuit, Search, Speaker, Menu } from "lucide-react";
+import { Send, Mic, Plus, Camera, File, BrainCircuit, Search, Speaker } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -42,10 +42,9 @@ type ChatViewProps = {
     onMessageSubmit: (params: { userInput: string, ultraMode?: boolean }) => Promise<void>;
     onSpeak: (text: string) => Promise<void>;
     onNewChat: () => void;
-    onToggleSidebar: () => void;
 }
 
-export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChange, onMessageSubmit, onSpeak, onNewChat, onToggleSidebar }: ChatViewProps) {
+export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChange, onMessageSubmit, onSpeak, onNewChat }: ChatViewProps) {
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const { toast } = useToast();
@@ -239,8 +238,8 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   };
 
   return (
-    <>
-        <header className="p-2 border-b flex items-center justify-between">
+    <div className="flex flex-col flex-1 h-full overflow-hidden bg-white dark:bg-gray-800">
+        <header className="p-2 flex items-center justify-between">
             <h1 className="font-semibold text-lg">{activeChat?.name || 'WinkyX'}</h1>
             <Button variant="ghost" size="icon" onClick={onNewChat}>
                 <Plus />
@@ -291,6 +290,6 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
                 </form>
             </div>
         </div>
-      </>
+      </div>
   );
 }
