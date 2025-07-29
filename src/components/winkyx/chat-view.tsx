@@ -101,7 +101,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                {!hasText && !activeChat && (
+                {!hasText && (
                 <div className="flex items-center gap-1">
                     <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
                         <TelescopeIcon className="mr-1 h-4 w-4"/> Deep Research
