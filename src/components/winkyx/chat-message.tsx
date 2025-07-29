@@ -14,7 +14,7 @@ export function ChatMessage({ message, children }: { message: Message, children:
   return (
     <div
       className={cn(
-        "flex items-start gap-4 my-6",
+        "flex items-start gap-4 my-4",
         role === "user" && "justify-end"
       )}
     >
