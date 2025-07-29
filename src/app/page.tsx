@@ -252,6 +252,10 @@ export default function Home() {
     if (savedChats) {
       setChats(JSON.parse(savedChats));
     }
+    const savedSidebarStatus = localStorage.getItem("sidebarOpen");
+    if (savedSidebarStatus) {
+      setIsSidebarOpen(JSON.parse(savedSidebarStatus));
+    }
   }, []);
 
   // Save chats to localStorage whenever they change
@@ -259,7 +263,8 @@ export default function Home() {
     if (chats.length > 0) {
         localStorage.setItem("chatHistory", JSON.stringify(chats));
     }
-  }, [chats]);
+    localStorage.setItem("sidebarOpen", JSON.stringify(isSidebarOpen));
+  }, [chats, isSidebarOpen]);
 
   const activeChat = chats.find(chat => chat.id === activeChatId);
 
@@ -410,11 +415,12 @@ export default function Home() {
                 "hidden md:flex flex-col border-r bg-background transition-all duration-300 ease-in-out",
                 isSidebarOpen ? "w-80" : "w-20"
         )}>
-         <div className={cn("p-4 flex items-center gap-2", isSidebarOpen ? "justify-between" : "justify-center")}>
-            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
-                <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
-            </button>
-             {isSidebarOpen && <h2 className="text-lg font-semibold">WinkyX</h2>}
+         <div className="p-4 flex items-center justify-between">
+            <div className={cn("flex items-center gap-2", !isSidebarOpen && "justify-center w-full")}>
+                 <button onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
+                    <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
+                </button>
+            </div>
              {isSidebarOpen && (
                 <Button variant="ghost" size="icon" onClick={createNewChat}>
                     <Plus />
@@ -423,18 +429,17 @@ export default function Home() {
         </div>
         
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
-            {!isSidebarOpen && (
-                 <button
-                    onClick={createNewChat}
-                    className={cn(
-                        'flex items-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
-                        'hover:bg-muted',
-                        !isSidebarOpen && "justify-center"
-                    )}
-                >
-                    <Plus className="w-4 h-4"/>
-                </button>
-            )}
+            <button
+                onClick={createNewChat}
+                className={cn(
+                    'flex items-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
+                    'hover:bg-muted',
+                    !isSidebarOpen && "justify-center"
+                )}
+            >
+                <Plus className="w-4 h-4"/>
+                {isSidebarOpen && 'New Chat'}
+            </button>
             <button
                 className={cn(
                     'flex items-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
@@ -464,7 +469,7 @@ export default function Home() {
                 ))
             ) : (
                 chats.map(chat => (
-                    <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className="p-2 rounded-full hover:bg-muted">
+                    <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className="p-2 rounded-full hover:bg-muted mx-auto block">
                         <WinkyXAvatar size="sm" />
                     </button>
                 ))
