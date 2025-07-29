@@ -3,17 +3,14 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import Image from "next/image";
 import { Send, Mic, Plus, Camera, File, BrainCircuit, Search, Speaker } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WinkyXAvatar } from "@/components/winkyx/winky-x-avatar";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
-import type { ChatSession, Message } from "@/lib/types";
+import type { ChatSession } from "@/lib/types";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -239,7 +236,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
 
   return (
     <div className="flex flex-col flex-1 h-full overflow-hidden bg-white dark:bg-gray-800">
-        <header className="p-2 flex items-center justify-between">
+        <header className="p-2 flex items-center justify-between border-b">
             <h1 className="font-semibold text-lg">{activeChat?.name || 'WinkyX'}</h1>
             <Button variant="ghost" size="icon" onClick={onNewChat}>
                 <Plus />
