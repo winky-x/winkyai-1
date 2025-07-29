@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WinkyXAvatar } from "@/components/winkyx/winky-x-avatar";
+import { UserAvatar } from "@/components/winkyx/user-avatar";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -417,7 +418,6 @@ export default function Home() {
                  {isSidebarOpen && <h2 className="text-lg font-semibold">WinkyX</h2>}
             </div>
         </div>
-        {!isSidebarOpen && <div className="border-b mx-2"></div>}
         
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
              <button
@@ -456,6 +456,16 @@ export default function Home() {
                     {chat.name}
                 </button>
             ))}
+        </div>
+        <div className="border-t p-4">
+             <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center")}>
+                <UserAvatar />
+                {isSidebarOpen && (
+                    <div className="flex flex-col">
+                        <span className="text-sm font-semibold">User</span>
+                    </div>
+                )}
+            </div>
         </div>
       </aside>
 
@@ -520,3 +530,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
