@@ -9,11 +9,11 @@ import { useToast } from "@/hooks/use-toast";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
-import { Send, Loader2, Sparkles, Mic, BrainCircuit, Bot, Search, Plus, MoreHorizontal, Speaker } from "lucide-react";
+import { Send, Loader2, Sparkles, Mic, Bot, Speaker } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import ReactMarkdown from 'react-markdown';
 import { z } from "zod";
-import { VoiceModeSelector, VoiceOption } from "@/components/winkyx/voice-mode-selector";
+import { VoiceOption } from "@/components/winkyx/voice-mode-selector";
 
 type Message = {
   id: string;
@@ -40,6 +40,8 @@ export default function Home() {
   const [isVoiceChatMode, setIsVoiceChatMode] = useState(false);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [selectedVoice, setSelectedVoice] = useState<VoiceOption>('Algenib');
+
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -159,8 +161,7 @@ export default function Home() {
       role: "user",
       content: userInput,
     };
-    const currentChatHistory = [...messages, userMessage];
-    setMessages(currentChatHistory);
+    setMessages((prev) => [...prev, userMessage]);
 
     try {
       const { smartResponse } = await generateSmartResponse({
@@ -175,8 +176,12 @@ export default function Home() {
         role: "assistant",
         content: responseContent,
       };
-      setMessages((prev) => [...prev, assistantMessage]);
-      speak(responseContent);
+      
+      // Run TTS and UI update in parallel
+      await Promise.all([
+        speak(responseContent, selectedVoice),
+        (async () => setMessages((prev) => [...prev, assistantMessage]))()
+      ]);
 
     } catch (error) {
       console.error("Error generating response:", error);
@@ -186,6 +191,7 @@ export default function Home() {
         description:
           "There was a problem generating a response. Please try again.",
       });
+      // Rollback the user message on failure
       setMessages((prev) =>
         prev.filter((msg) => msg.id !== userMessage.id)
       );
@@ -206,8 +212,7 @@ export default function Home() {
       role: "user",
       content: `Deep research: ${userInput}`,
     };
-    const currentChatHistory = [...messages, userMessage];
-    setMessages(currentChatHistory);
+    setMessages((prev) => [...prev, userMessage]);
 
     try {
       const { knowledge } = await acquireKnowledgeFromVoiceInput({
@@ -220,8 +225,12 @@ export default function Home() {
         role: "assistant",
         content: responseContent,
       };
-      setMessages((prev) => [...prev, assistantMessage]);
-      speak(responseContent);
+
+      // Run TTS and UI update in parallel
+      await Promise.all([
+        speak(responseContent, selectedVoice),
+        (async () => setMessages((prev) => [...prev, assistantMessage]))()
+      ]);
 
     } catch (error) {
       console.error("Error generating deep research response:", error);
@@ -231,6 +240,7 @@ export default function Home() {
         description:
           "There was a problem generating the research response. Please try again.",
       });
+       // Rollback the user message on failure
       setMessages((prev) =>
         prev.filter((msg) => msg.id !== userMessage.id)
       );
@@ -249,9 +259,9 @@ export default function Home() {
   };
   
   const suggestedPrompts = [
-    "Create an image of a magazine cover of cute animals with headlines and text",
-    "Create an image for a garden-themed birthday party invitation",
-    "Create an image of an astronaut with an inflatable duck on Mars"
+    "What's the best free AI IDE for React Native?",
+    "Write a short, funny poem about a programmer who loves coffee.",
+    "Explain the concept of 'serverless' in simple terms."
   ];
 
   if (isVoiceChatMode) {
@@ -260,7 +270,7 @@ export default function Home() {
             <Button variant="ghost" onClick={() => {
                 setIsVoiceChatMode(false);
                 if (isListening) recognitionRef.current?.stop();
-            }} className="absolute top-8 right-8">Exit Voice Mode</Button>
+            }} className="absolute top-8 right-8 text-muted-foreground hover:text-foreground">Exit Voice Mode</Button>
             
             <h1 className="text-4xl font-bold font-headline text-primary mb-8">
               {isListening ? "Listening..." : "Voice Mode"}
@@ -289,14 +299,14 @@ export default function Home() {
   return (
     <div className="flex flex-col h-screen bg-background text-foreground font-body">
       <audio ref={audioRef} className="hidden" />
-      <header className="flex items-center justify-between p-4 border-b shrink-0 bg-card">
+      <header className="flex items-center justify-between p-4 border-b shrink-0 bg-card/80 backdrop-blur-sm">
         <h1 className="text-xl font-bold font-headline text-primary flex items-center gap-2">
           <Bot />
-          WinkyX Ultra V4
+          Jarvis Ultra v4
         </h1>
         <div className="flex items-center space-x-4">
            <Label htmlFor="ultra-mode" className="font-medium flex items-center gap-2 text-sm">
-            <Sparkles className="text-accent-foreground/80 w-4 h-4" />
+            <Sparkles className="text-primary/80 w-4 h-4" />
             Ultra Mode
           </Label>
           <Switch
@@ -315,9 +325,9 @@ export default function Home() {
           className="flex-1 p-6 pb-32 overflow-y-auto" // Added padding-bottom
         >
           {messages.length === 0 ? (
-            <div className="text-center pb-8">
-              <h1 className="text-5xl font-bold font-headline text-primary mb-4">WinkyX Ultra V4</h1>
-              <p className="text-lg text-muted-foreground">Hey legend 👋 I’m WinkyX Ultra V4 — your search-slaying, voice-crackling, idea-bending AI sidekick. Talk to me, type to me, or hit Deep Research — I got your back!</p>
+            <div className="text-center pt-8 pb-16">
+              <h1 className="text-5xl font-bold font-headline text-primary mb-4">Jarvis Ultra v4</h1>
+              <p className="text-lg text-muted-foreground max-w-2xl mx-auto">Hey legend 👋 I’m Jarvis — your search-slaying, voice-crackling, idea-bending AI sidekick. Talk to me, type to me, or hit Deep Research — I got your back!</p>
             </div>
           ) : (
             <div className="w-full">
@@ -329,24 +339,31 @@ export default function Home() {
                           size="icon"
                           variant="ghost"
                           className="absolute -top-2 -right-2 w-7 h-7 text-muted-foreground hover:text-foreground"
-                          onClick={() => speak(message.content)}
+                          onClick={() => speak(message.content, selectedVoice)}
                         >
                           <Speaker className="w-4 h-4" />
                         </Button>
                       )}
                       <ReactMarkdown
                           components={{
-                              h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-2" {...props} />,
-                              h2: ({node, ...props}) => <h2 className="text-xl font-bold my-2" {...props} />,
-                              ul: ({node, ...props}) => <ul className="list-disc pl-5 my-2" {...props} />,
-                              ol: ({node, ...props}) => <ol className="list-decimal pl-5 my-2" {...props} />,
-                              p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed" {...props} />,
+                              h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-4" {...props} />,
+                              h2: ({node, ...props}) => <h2 className="text-xl font-bold my-3" {...props} />,
+                              h3: ({node, ...props}) => <h3 className="text-lg font-bold my-2" {...props} />,
+                              ul: ({node, ...props}) => <ul className="list-disc pl-6 my-2 space-y-1" {...props} />,
+                              ol: ({node, ...props}) => <ol className="list-decimal pl-6 my-2 space-y-1" {...props} />,
+                              p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed my-2" {...props} />,
+                              blockquote: ({node, ...props}) => <blockquote className="border-l-4 border-primary/50 pl-4 italic text-muted-foreground my-4" {...props} />,
                               code: ({node, inline, className, children, ...props}) => {
                                 const match = /language-(\w+)/.exec(className || '')
                                 return !inline ? (
-                                  <pre className="bg-muted p-2 rounded-md my-2 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
+                                  <div className="my-4 rounded-md bg-card/50 border">
+                                    <div className="flex items-center justify-between px-3 py-1 bg-muted/50 rounded-t-md">
+                                        <span className="text-xs text-muted-foreground">{match ? match[1] : ''}</span>
+                                    </div>
+                                    <pre className="p-3 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
+                                  </div>
                                 ) : (
-                                  <code className="bg-muted px-1 rounded-md" {...props}>{children}</code>
+                                  <code className="bg-muted/50 px-1.5 py-0.5 rounded-sm font-mono text-sm" {...props}>{children}</code>
                                 )
                               }
                           }}
@@ -359,72 +376,85 @@ export default function Home() {
             </div>
           )}
           {isGenerating && (
-             <div className="flex justify-center items-center gap-2 text-muted-foreground animate-pulse">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Jarvis is thinking...</span>
+             <div className="flex items-center gap-3 animate-pulse px-6">
+                <div className="w-10 h-10 rounded-full bg-card border flex-shrink-0"></div>
+                <div className="flex-1 space-y-2">
+                    <div className="h-4 bg-card rounded w-3/4"></div>
+                    <div className="h-4 bg-card rounded w-1/2"></div>
+                </div>
             </div>
           )}
         </main>
 
-        <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-background to-transparent pb-4">
-            <div className="w-full max-w-2xl mx-auto px-4">
+        <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-background via-background to-transparent">
+            <div className="w-full max-w-3xl mx-auto px-4 pb-4">
                {messages.length === 0 && (
-                <div className="mb-2 grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {suggestedPrompts.slice(0, 2).map((prompt, i) => (
+                <div className="mb-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {suggestedPrompts.map((prompt, i) => (
                         <button key={i} onClick={() => setInput(prompt)} className="w-full text-left p-3 bg-card border rounded-lg hover:bg-muted transition-colors text-sm text-foreground">
                             {prompt}
                         </button>
                     ))}
                 </div>
                )}
-              <form
-                onSubmit={handleSubmit}
-                className="relative flex items-end gap-2 p-2 rounded-2xl border bg-card shadow-lg"
-              >
-                  <textarea
-                    ref={textareaRef}
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Message WinkyX..."
-                    className="w-full max-h-48 resize-none bg-transparent focus:outline-none text-base p-2"
-                    rows={1}
-                    disabled={isGenerating}
-                    aria-label="Your message"
-                  />
-                  <div className="flex gap-1">
-                      {input.trim() ? (
+              <div className="relative">
+                <form
+                  onSubmit={handleSubmit}
+                  className="flex items-end gap-2 p-3 rounded-2xl border bg-card shadow-lg"
+                >
+                    <textarea
+                      ref={textareaRef}
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      placeholder="Message Jarvis..."
+                      className="w-full max-h-48 resize-none bg-transparent focus:outline-none text-base p-2"
+                      rows={1}
+                      disabled={isGenerating}
+                      aria-label="Your message"
+                    />
+                    <div className="flex items-center gap-2">
                         <Button
-                          type="submit"
-                          size="icon"
-                          className="w-9 h-9 rounded-full bg-primary hover:bg-primary/90"
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={handleDeepResearch}
                           disabled={isGenerating || !input.trim()}
-                          aria-label="Send message"
+                          aria-label="Deep research"
                         >
-                          {isGenerating ? (
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                          ) : (
-                            <Send className="h-5 w-5" />
-                          )}
+                          Deep Research
                         </Button>
-                      ) : (
-                        <Button
-                            type="button"
+                        {input.trim() ? (
+                          <Button
+                            type="submit"
                             size="icon"
-                            className="w-9 h-9 rounded-full"
-                            onClick={handleListen}
-                            disabled={isGenerating}
-                            aria-label="Use microphone"
-                        >
-                            <Mic className="h-5 w-5" />
-                        </Button>
-                      )}
-                  </div>
-              </form>
+                            className="w-9 h-9 rounded-full bg-primary hover:bg-primary/90"
+                            disabled={isGenerating || !input.trim()}
+                            aria-label="Send message"
+                          >
+                            <Send className="h-5 w-5" />
+                          </Button>
+                        ) : (
+                          <Button
+                              type="button"
+                              size="icon"
+                              className="w-9 h-9 rounded-full bg-primary hover:bg-primary/90"
+                              onClick={handleListen}
+                              disabled={isGenerating}
+                              aria-label="Use microphone"
+                          >
+                              <Mic className="h-5 w-5" />
+                          </Button>
+                        )}
+                    </div>
+                </form>
+              </div>
             </div>
-            <p className="text-center text-xs text-muted-foreground mt-2">WinkyX can make mistakes. Consider checking important information.</p>
+            <p className="text-center text-xs text-muted-foreground py-2">Jarvis can make mistakes. Consider checking important information.</p>
         </div>
       </div>
     </div>
   );
 }
+
+    
