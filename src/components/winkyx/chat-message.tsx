@@ -33,4 +33,3 @@ export function ChatMessage({ message, children }: { message: Message, children:
     </div>
   );
 }
-`
