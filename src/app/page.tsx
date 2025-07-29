@@ -413,13 +413,18 @@ export default function Home() {
                 <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
                  {isSidebarOpen && <h2 className="text-lg font-semibold">WinkyX</h2>}
             </button>
-             {isSidebarOpen && (
-                <Button variant="ghost" size="icon" onClick={createNewChat}>
-                    <Plus />
-                </Button>
-            )}
         </div>
         <div className="flex-1 overflow-y-auto p-2">
+             <button
+                onClick={createNewChat}
+                className={cn(
+                    'flex items-center justify-center w-full text-left px-3 py-2 text-sm truncate rounded-md gap-2',
+                    'hover:bg-muted',
+                    !isSidebarOpen && "justify-center"
+                )}
+            >
+                {isSidebarOpen ? 'New Chat' : <Plus className="w-4 h-4"/>}
+             </button>
              {chats.map(chat => (
                 <button 
                     key={chat.id} 
@@ -497,5 +502,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
