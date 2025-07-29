@@ -49,11 +49,6 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
         isUser ? "justify-end" : "justify-start"
       )}
     >
-        {!isUser && (
-            <div className="flex-shrink-0 w-8">
-                <WinkyXAvatar />
-            </div>
-        )}
         <div className={cn("max-w-[90%] flex flex-col", isUser ? "items-end" : "items-start")}>
             <div className={cn(
                 "relative px-4 py-2 rounded-2xl",
@@ -87,12 +82,6 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                 )}
             </div>
         </div>
-
-        {isUser && (
-             <div className="flex-shrink-0 w-8">
-                <UserAvatar />
-            </div>
-        )}
     </div>
   );
 }
