@@ -2,17 +2,16 @@
 "use client";
 
 import { useState, useRef, useEffect, type FormEvent } from "react";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
-import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
-import { Send, Loader2, Sparkles, Mic, Bot, Speaker } from "lucide-react";
+import { Send, Mic, Speaker, Menu, Plus } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import ReactMarkdown from 'react-markdown';
-import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { WinkyXAvatar } from "@/components/winkyx/winky-x-avatar";
+import Image from 'next/image';
 
 type Message = {
   id: string;
@@ -20,8 +19,13 @@ type Message = {
   content: string;
 };
 
-export const VoiceOptions = z.enum(['Algenib', 'Achernar']);
-export type VoiceOption = z.infer<typeof VoiceOptions>;
+type ChatSession = {
+    id: string;
+    name: string;
+    messages: Message[];
+}
+
+type VoiceOption = 'Algenib' | 'Achernar';
 
 
 // SpeechRecognition type definition for browser compatibility
@@ -32,13 +36,11 @@ declare global {
 }
 
 export default function Home() {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [chats, setChats] = useState<ChatSession[]>([]);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [ultraMode, setUltraMode] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [isVoiceChatMode, setIsVoiceChatMode] = useState(false);
-  const [voiceMode, setVoiceMode] = useState(false);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [selectedVoice, setSelectedVoice] = useState<VoiceOption>('Algenib');
@@ -48,18 +50,22 @@ export default function Home() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<any>(null);
 
-  // Load chat history from localStorage on initial render
+  // Load chats from localStorage on initial render
   useEffect(() => {
-    const savedMessages = localStorage.getItem("chatHistory");
-    if (savedMessages) {
-      setMessages(JSON.parse(savedMessages));
+    const savedChats = localStorage.getItem("chatHistory");
+    if (savedChats) {
+      setChats(JSON.parse(savedChats));
     }
   }, []);
 
-  // Save chat history to localStorage whenever it changes
+  // Save chats to localStorage whenever they change
   useEffect(() => {
-    localStorage.setItem("chatHistory", JSON.stringify(messages));
-  }, [messages]);
+    if (chats.length > 0) {
+        localStorage.setItem("chatHistory", JSON.stringify(chats));
+    }
+  }, [chats]);
+
+  const activeChat = chats.find(chat => chat.id === activeChatId);
 
   // Scroll to the bottom of the chat on new messages
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function Home() {
       top: chatContainerRef.current.scrollHeight,
       behavior: "smooth",
     });
-  }, [messages]);
+  }, [activeChat?.messages]);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -79,11 +85,10 @@ export default function Home() {
     }
   }, [input]);
 
-  // Function to speak text using the TTS flow
-  const speak = async (text: string, voice: VoiceOption = 'Algenib') => {
+  const speak = async (text: string) => {
     if (!text) return;
     try {
-      const { audioDataUri } = await textToSpeech({ textToSpeak: text, voice: voice });
+      const { audioDataUri } = await textToSpeech({ textToSpeak: text, voice: selectedVoice });
       if (audioRef.current && audioDataUri) {
         audioRef.current.src = audioDataUri;
         audioRef.current.play().catch(e => console.error("Audio playback failed:", e));
@@ -111,10 +116,7 @@ export default function Home() {
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
         setInput(transcript);
-        // Automatically submit if in voice chat mode
-        if(isVoiceChatMode) {
-            handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, transcript);
-        }
+        handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, transcript);
       };
       recognition.onerror = (event: any) => {
         console.error("Speech recognition error:", event.error);
@@ -129,7 +131,7 @@ export default function Home() {
     } else {
         console.warn("SpeechRecognition not supported in this browser.");
     }
-  }, [isVoiceChatMode, toast]);
+  }, [toast]);
   
   const handleListen = () => {
     if (!recognitionRef.current) {
@@ -142,10 +144,13 @@ export default function Home() {
     if (isListening) {
       recognitionRef.current?.stop();
     } else {
-      setIsVoiceChatMode(true);
       recognitionRef.current?.start();
     }
   };
+
+  const createNewChat = () => {
+    setActiveChatId(null);
+  }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>, customInput?: string) => {
     e.preventDefault();
@@ -154,21 +159,43 @@ export default function Home() {
 
     setInput("");
     setIsGenerating(true);
-    if(isVoiceChatMode && !customInput) setIsVoiceChatMode(false);
-
 
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: "user",
       content: userInput,
     };
-    setMessages((prev) => [...prev, userMessage]);
+
+    let currentChatId = activeChatId;
+    let newChatCreated = false;
+
+    if (!currentChatId) {
+        const newChat: ChatSession = {
+            id: crypto.randomUUID(),
+            name: userInput.split(' ').slice(0, 5).join(' '),
+            messages: [userMessage],
+        };
+        setChats(prev => [newChat, ...prev]);
+        setActiveChatId(newChat.id);
+        currentChatId = newChat.id;
+        newChatCreated = true;
+    } else {
+        setChats(prev => prev.map(chat => 
+            chat.id === currentChatId ? {...chat, messages: [...chat.messages, userMessage]} : chat
+        ));
+    }
+
 
     try {
+      const chatHistoryForApi = (newChatCreated 
+        ? [] 
+        : chats.find(c => c.id === currentChatId)?.messages.slice(-10) || []
+      ).map(m => ({role: m.role as 'user' | 'assistant', content: m.content}));
+
       const { smartResponse } = await generateSmartResponse({
           voiceTranscription: userInput,
-          ultraMode: ultraMode,
-          chatHistory: messages.slice(-10).map(m => ({role: m.role as 'user' | 'assistant', content: m.content})),
+          ultraMode: false,
+          chatHistory: chatHistoryForApi,
       });
       const responseContent = smartResponse;
       
@@ -178,10 +205,13 @@ export default function Home() {
         content: responseContent,
       };
       
-      // Run TTS and UI update in parallel
       await Promise.all([
-        speak(responseContent, selectedVoice),
-        (async () => setMessages((prev) => [...prev, assistantMessage]))()
+        speak(responseContent),
+        (async () => {
+             setChats(prev => prev.map(chat => 
+                chat.id === currentChatId ? {...chat, messages: [...chat.messages, assistantMessage]} : chat
+            ));
+        })()
       ]);
 
     } catch (error) {
@@ -192,63 +222,21 @@ export default function Home() {
         description:
           "There was a problem generating a response. Please try again.",
       });
+      
       // Rollback the user message on failure
-      setMessages((prev) =>
-        prev.filter((msg) => msg.id !== userMessage.id)
-      );
+      setChats(prev => prev.map(chat => 
+        chat.id === currentChatId 
+            ? {...chat, messages: chat.messages.filter(msg => msg.id !== userMessage.id)} 
+            : chat
+      ));
+      if (newChatCreated) {
+        setActiveChatId(null);
+      }
+
     } finally {
       setIsGenerating(false);
     }
   };
-
-  const handleDeepResearch = async () => {
-    const userInput = input.trim();
-    if (!userInput || isGenerating) return;
-
-    setInput("");
-    setIsGenerating(true);
-
-    const userMessage: Message = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: `Deep research: ${userInput}`,
-    };
-    setMessages((prev) => [...prev, userMessage]);
-
-    try {
-      const { knowledge } = await acquireKnowledgeFromVoiceInput({
-          voiceInput: userInput,
-      });
-      const responseContent = knowledge;
-      
-      const assistantMessage: Message = {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: responseContent,
-      };
-
-      // Run TTS and UI update in parallel
-      await Promise.all([
-        speak(responseContent, selectedVoice),
-        (async () => setMessages((prev) => [...prev, assistantMessage]))()
-      ]);
-
-    } catch (error) {
-      console.error("Error generating deep research response:", error);
-      toast({
-        variant: "destructive",
-        title: "Deep Research Failed",
-        description:
-          "There was a problem generating the research response. Please try again.",
-      });
-       // Rollback the user message on failure
-      setMessages((prev) =>
-        prev.filter((msg) => msg.id !== userMessage.id)
-      );
-    } finally {
-      setIsGenerating(false);
-    }
-  }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -258,63 +246,82 @@ export default function Home() {
       }
     }
   };
-  
-  if (isVoiceChatMode) {
-    return (
-        <div className="flex flex-col h-screen bg-background text-foreground font-body items-center justify-center p-4 relative">
-            <Button variant="ghost" onClick={() => {
-                setIsVoiceChatMode(false);
-                if (isListening) recognitionRef.current?.stop();
-            }} className="absolute top-8 right-8 text-muted-foreground hover:text-foreground">Exit Voice Mode</Button>
-            
-            <h1 className="text-4xl font-bold font-headline text-primary mb-8">
-              {isListening ? "Listening..." : "Voice Mode"}
-            </h1>
-            
-            <button
-                onClick={handleListen}
-                disabled={isGenerating}
-                className={`w-32 h-32 rounded-full flex items-center justify-center bg-primary text-primary-foreground transition-all duration-300 ${isListening ? 'listening-pulse' : ''}`}
-                aria-label={isListening ? "Stop listening" : "Start listening"}
-            >
-                <Mic className="w-16 h-16" />
-            </button>
-            <p className="text-muted-foreground mt-8 h-12 text-center text-lg px-4">{input || 'Say something...'}</p>
 
-            {input && !isGenerating && (
-                <div className="flex gap-4 mt-4">
-                    <Button onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>)}>Send</Button>
-                    <Button variant="outline" onClick={() => setInput("")}>Retry</Button>
+  const Sidebar = () => (
+    <Sheet>
+        <SheetTrigger asChild>
+             <Button variant="ghost" size="icon" className="absolute top-4 left-4 md:hidden">
+                <Menu className="h-6 w-6" />
+            </Button>
+        </SheetTrigger>
+        <SheetContent side="left" className="w-full sm:w-80 p-0">
+             <div className="flex h-full flex-col bg-background">
+                <SheetHeader className="p-4 border-b">
+                     <SheetTitle className="flex items-center justify-between">
+                        Chat History
+                        <Button variant="ghost" size="icon" onClick={createNewChat}>
+                            <Plus />
+                        </Button>
+                    </SheetTitle>
+                </SheetHeader>
+                <div className="flex-1 overflow-y-auto">
+                    {chats.map(chat => (
+                        <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className={`block w-full text-left px-4 py-3 text-sm truncate ${activeChatId === chat.id ? 'bg-muted' : 'hover:bg-muted/50'}`}>
+                            {chat.name}
+                        </button>
+                    ))}
                 </div>
-            )}
-        </div>
-    )
-  }
+            </div>
+        </SheetContent>
+    </Sheet>
+  )
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground font-body">
+    <div className="flex h-screen bg-background text-foreground font-sans">
       <audio ref={audioRef} className="hidden" />
       
-      <div className="flex-1 w-full max-w-4xl mx-auto flex flex-col relative">
+      <div className="hidden md:flex md:flex-col md:w-80 border-r">
+         <div className="p-4 border-b flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Chat History</h2>
+            <Button variant="ghost" size="icon" onClick={createNewChat}>
+                <Plus />
+            </Button>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+             {chats.map(chat => (
+                <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className={`block w-full text-left px-4 py-3 text-sm truncate ${activeChatId === chat.id ? 'bg-muted' : 'hover:bg-muted/50'}`}>
+                    {chat.name}
+                </button>
+            ))}
+        </div>
+      </div>
+
+      <div className="flex-1 flex flex-col relative">
+        <header className="p-4 border-b md:hidden">
+            <Sidebar />
+            <h1 className="text-center font-semibold text-lg">WinkyX</h1>
+        </header>
+        
         <main
           ref={chatContainerRef}
-          className="flex-1 p-6 pb-32 overflow-y-auto" // Added padding-bottom
+          className="flex-1 overflow-y-auto p-4"
         >
-          {messages.length === 0 ? (
-            <div className="text-center pt-8 pb-16 flex flex-col items-center justify-center h-full">
-              <h1 className="text-4xl font-bold mb-8">What can I help with?</h1>
+          {!activeChat ? (
+            <div className="flex flex-col items-center justify-center h-full text-center">
+              <WinkyXAvatar />
+              <h1 className="text-2xl font-semibold mt-4">How can I help you today?</h1>
             </div>
           ) : (
-            <div className="w-full">
-              {messages.map((message) => (
+            <div>
+              {activeChat.messages.map((message) => (
                  <ChatMessage key={message.id} message={message}>
-                    <div className="relative">
+                    <div className="relative group">
                       {message.role === 'assistant' && (
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="absolute -top-2 -right-2 w-7 h-7 text-muted-foreground hover:text-foreground"
-                          onClick={() => speak(message.content, selectedVoice)}
+                          className="absolute -top-2 -right-2 w-7 h-7 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => speak(message.content)}
                         >
                           <Speaker className="w-4 h-4" />
                         </Button>
@@ -323,18 +330,10 @@ export default function Home() {
                           components={{
                               h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-4" {...props} />,
                               h2: ({node, ...props}) => <h2 className="text-xl font-bold my-3" {...props} />,
-                              h3: ({node, ...props}) => <h3 className="text-lg font-bold my-2" {...props} />,
-                              ul: ({node, ...props}) => <ul className="list-disc pl-6 my-2 space-y-1" {...props} />,
-                              ol: ({node, ...props}) => <ol className="list-decimal pl-6 my-2 space-y-1" {...props} />,
                               p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed my-2" {...props} />,
-                              blockquote: ({node, ...props}) => <blockquote className="border-l-4 border-primary/50 pl-4 italic text-muted-foreground my-4" {...props} />,
                               code: ({node, inline, className, children, ...props}) => {
-                                const match = /language-(\w+)/.exec(className || '')
                                 return !inline ? (
                                   <div className="my-4 rounded-md bg-muted/50 border">
-                                    <div className="flex items-center justify-between px-3 py-1 bg-muted/50 rounded-t-md">
-                                        <span className="text-xs text-muted-foreground">{match ? match[1] : ''}</span>
-                                    </div>
                                     <pre className="p-3 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
                                   </div>
                                 ) : (
@@ -350,63 +349,71 @@ export default function Home() {
               ))}
             </div>
           )}
-          {isGenerating && (
-             <div className="flex items-center gap-3 animate-pulse px-6">
-                <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-muted rounded w-3/4"></div>
-                    <div className="h-4 bg-muted rounded w-1/2"></div>
+          {isGenerating && activeChatId && (
+             <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}}>
+                <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.3s]"></div>
+                    <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.15s]"></div>
+                    <div className="w-2 h-2 bg-foreground rounded-full animate-pulse"></div>
                 </div>
-            </div>
+             </ChatMessage>
           )}
         </main>
 
-        <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-background via-background/80 to-transparent">
-            <div className="w-full max-w-3xl mx-auto px-4 pb-4">
-              <div className="relative">
-                <form
-                  onSubmit={handleSubmit}
-                  className="flex items-end gap-2 p-3 rounded-2xl border bg-card shadow-lg"
-                >
-                    <textarea
-                      ref={textareaRef}
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={handleKeyDown}
-                      placeholder="Ask anything"
-                      className="w-full max-h-48 resize-none bg-transparent focus:outline-none text-base p-2"
-                      rows={1}
-                      disabled={isGenerating}
-                      aria-label="Your message"
-                    />
-                    <div className="flex items-center gap-2">
-                        {input.trim() ? (
-                          <Button
-                            type="submit"
+        <div className="w-full px-4 pb-4">
+          <div className="relative w-full max-w-3xl mx-auto">
+            <form
+              onSubmit={handleSubmit}
+              className="flex items-end gap-2 p-3 rounded-2xl border bg-card shadow-lg"
+            >
+                <textarea
+                  ref={textareaRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Ask anything..."
+                  className="w-full max-h-48 resize-none bg-transparent focus:outline-none text-base p-2"
+                  rows={1}
+                  disabled={isGenerating}
+                  aria-label="Your message"
+                />
+                <div className="flex items-center gap-1">
+                    {isListening ? (
+                         <Button
+                            type="button"
                             size="icon"
-                            className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
-                            disabled={isGenerating || !input.trim()}
-                            aria-label="Send message"
+                            variant="destructive"
+                            className="w-9 h-9 rounded-full flex-shrink-0"
+                            onClick={handleListen}
                           >
-                            <Send className="h-5 w-5" />
+                            <Mic className="h-5 w-5" />
                           </Button>
-                        ) : (
-                          <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              className="w-9 h-9 rounded-full"
-                              onClick={handleListen}
-                              disabled={isGenerating}
-                              aria-label="Use microphone"
-                          >
-                              <Mic className="h-5 w-5" />
-                          </Button>
-                        )}
-                    </div>
-                </form>
-              </div>
-            </div>
-            <p className="text-center text-xs text-muted-foreground py-2">Jarvis can make mistakes. Consider checking important information.</p>
+                    ) : input.trim() ? (
+                      <Button
+                        type="submit"
+                        size="icon"
+                        className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
+                        disabled={isGenerating}
+                        aria-label="Send message"
+                      >
+                        <Send className="h-5 w-5" />
+                      </Button>
+                    ) : (
+                      <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="w-9 h-9 rounded-full flex-shrink-0"
+                          onClick={handleListen}
+                          disabled={isGenerating}
+                          aria-label="Use microphone"
+                      >
+                          <Mic className="h-5 w-5" />
+                      </Button>
+                    )}
+                </div>
+            </form>
+          </div>
         </div>
       </div>
     </div>

@@ -3,9 +3,9 @@ import { User } from "lucide-react";
 
 export function UserAvatar() {
   return (
-    <Avatar className="w-10 h-10 border">
+    <Avatar className="w-8 h-8">
       <AvatarFallback className="bg-secondary text-secondary-foreground">
-        <User className="h-5 w-5" />
+        <User className="h-4 w-4" />
       </AvatarFallback>
     </Avatar>
   );
