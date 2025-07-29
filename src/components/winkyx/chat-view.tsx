@@ -171,11 +171,11 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
 
                 {!hasText && !activeChat && (
                 <>
-                    <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
-                        <BrainCircuit className="mr-2 h-4 w-4"/> Deep Research
+                    <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
+                        <BrainCircuit className="mr-1 h-4 w-4"/> Deep Research
                     </Button>
-                    <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Search", ultraMode: false })}>
-                        <Search className="mr-2 h-4 w-4"/> Search
+                    <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Search", ultraMode: false })}>
+                        <Search className="mr-1 h-4 w-4"/> Search
                     </Button>
                 </>
                )}
