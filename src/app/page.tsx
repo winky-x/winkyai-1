@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { WinkyXAvatar } from "@/components/winkyx/winky-x-avatar";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 
 type Message = {
   id: string;
@@ -53,6 +54,7 @@ export default function Home() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speakMode, setSpeakMode] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
 
@@ -285,7 +287,7 @@ export default function Home() {
   }
 
   const Sidebar = () => (
-    <Sheet>
+    <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
         <SheetTrigger asChild>
              <Button variant="ghost" size="icon" className="absolute top-4 left-4 md:hidden">
                 <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
@@ -296,14 +298,14 @@ export default function Home() {
                 <SheetHeader className="p-4 border-b">
                      <SheetTitle className="flex items-center justify-between">
                         Chat History
-                        <Button variant="ghost" size="icon" onClick={createNewChat}>
+                        <Button variant="ghost" size="icon" onClick={() => { createNewChat(); setIsSidebarOpen(false); }}>
                             <Plus />
                         </Button>
                     </SheetTitle>
                 </SheetHeader>
                 <div className="flex-1 overflow-y-auto">
                     {chats.map(chat => (
-                        <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className={`block w-full text-left px-4 py-3 text-sm truncate ${activeChatId === chat.id ? 'bg-muted' : 'hover:bg-muted/50'}`}>
+                        <button key={chat.id} onClick={() => { setActiveChatId(chat.id); setIsSidebarOpen(false); }} className={`block w-full text-left px-4 py-3 text-sm truncate ${activeChatId === chat.id ? 'bg-muted' : 'hover:bg-muted/50'}`}>
                             {chat.name}
                         </button>
                     ))}
@@ -402,20 +404,33 @@ export default function Home() {
     <div className="flex h-screen bg-background text-foreground font-sans">
       <audio ref={audioRef} className="hidden" />
       
-      <aside className="hidden md:flex md:flex-col md:w-80 border-r bg-muted/20">
+       <aside className={cn(
+            "hidden md:flex md:flex-col border-r bg-background transition-all duration-300 ease-in-out",
+            isSidebarOpen ? "md:w-80" : "md:w-20"
+        )}>
          <div className="p-4 border-b flex items-center justify-between">
-            <div className="flex items-center gap-2">
-                <WinkyXAvatar size="sm"/>
-                <h2 className="text-lg font-semibold">WinkyX</h2>
-            </div>
-            <Button variant="ghost" size="icon" onClick={createNewChat}>
-                <Plus />
-            </Button>
+            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="flex items-center gap-2 flex-shrink-0">
+                <Image src="/logo.png" alt="WinkyX Logo" width={24} height={24} />
+                 {isSidebarOpen && <h2 className="text-lg font-semibold">WinkyX</h2>}
+            </button>
+             {isSidebarOpen && (
+                <Button variant="ghost" size="icon" onClick={createNewChat}>
+                    <Plus />
+                </Button>
+            )}
         </div>
         <div className="flex-1 overflow-y-auto p-2">
              {chats.map(chat => (
-                <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className={`block w-full text-left px-3 py-2 text-sm truncate rounded-md ${activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}>
-                    {chat.name}
+                <button 
+                    key={chat.id} 
+                    onClick={() => setActiveChatId(chat.id)} 
+                    className={cn(
+                        'block w-full text-left px-3 py-2 text-sm truncate rounded-md',
+                        activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted',
+                        !isSidebarOpen && "flex justify-center"
+                    )}
+                >
+                    {isSidebarOpen ? chat.name : <WinkyXAvatar size="sm"/>}
                 </button>
             ))}
         </div>
@@ -482,3 +497,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
