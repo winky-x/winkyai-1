@@ -61,43 +61,6 @@ export default function Home() {
 
   const longPressTimerRef = useRef<NodeJS.Timeout>();
 
-  // Load chats from localStorage on initial render
-  useEffect(() => {
-    const savedChats = localStorage.getItem("chatHistory");
-    if (savedChats) {
-      setChats(JSON.parse(savedChats));
-    }
-  }, []);
-
-  // Save chats to localStorage whenever they change
-  useEffect(() => {
-    if (chats.length > 0) {
-        localStorage.setItem("chatHistory", JSON.stringify(chats));
-    }
-  }, [chats]);
-
-  const activeChat = chats.find(chat => chat.id === activeChatId);
-
-  // Scroll to the bottom of the chat on new messages
-  useEffect(() => {
-    chatContainerRef.current?.scrollTo({
-      top: chatContainerRef.current.scrollHeight,
-      behavior: "smooth",
-    });
-  }, [activeChat?.messages]);
-
-  // Auto-resize textarea
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (textarea) {
-      textarea.style.height = "auto";
-      const scrollHeight = textarea.scrollHeight;
-      // Max height to prevent infinite growth
-      const maxHeight = 200; 
-      textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
-    }
-  }, [input]);
-
   const speak = useCallback(async (text: string) => {
     if (!text) return;
     try {
@@ -115,10 +78,6 @@ export default function Home() {
         });
     }
   }, [toast]);
-  
-  const createNewChat = () => {
-    setActiveChatId(null);
-  }
 
   const handleSubmit = useCallback(async (e: FormEvent<HTMLFormElement> | { preventDefault: () => void }, { voiceTranscription, ultraMode = false }: { voiceTranscription: string; ultraMode?: boolean }) => {
     e.preventDefault();
@@ -279,6 +238,47 @@ export default function Home() {
     }
   };
 
+  // Load chats from localStorage on initial render
+  useEffect(() => {
+    const savedChats = localStorage.getItem("chatHistory");
+    if (savedChats) {
+      setChats(JSON.parse(savedChats));
+    }
+  }, []);
+
+  // Save chats to localStorage whenever they change
+  useEffect(() => {
+    if (chats.length > 0) {
+        localStorage.setItem("chatHistory", JSON.stringify(chats));
+    }
+  }, [chats]);
+
+  const activeChat = chats.find(chat => chat.id === activeChatId);
+
+  // Scroll to the bottom of the chat on new messages
+  useEffect(() => {
+    chatContainerRef.current?.scrollTo({
+      top: chatContainerRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [activeChat?.messages]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (textarea) {
+      textarea.style.height = "auto";
+      const scrollHeight = textarea.scrollHeight;
+      // Max height to prevent infinite growth
+      const maxHeight = 200; 
+      textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
+    }
+  }, [input]);
+  
+  const createNewChat = () => {
+    setActiveChatId(null);
+  }
+
   const Sidebar = () => (
     <Sheet>
         <SheetTrigger asChild>
@@ -428,29 +428,6 @@ export default function Home() {
         
         <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
             <div className="relative w-full max-w-3xl mx-auto">
-                <div className="flex items-center justify-center mb-2">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                             <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
-                                <Speaker className="h-5 w-5"/>
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="mb-2 w-64 p-4">
-                            <div className="flex items-center justify-between">
-                                 <Label htmlFor="speak-mode" className="font-medium">
-                                    Speak Mode
-                                </Label>
-                                <Switch
-                                    id="speak-mode"
-                                    checked={speakMode}
-                                    onCheckedChange={setSpeakMode}
-                                    aria-label="Toggle automatic voice replies"
-                                />
-                            </div>
-                            <p className="text-xs text-muted-foreground mt-2">Replies will be spoken aloud automatically.</p>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
                 <form
                 onSubmit={handleFormSubmit}
                 className="flex items-end gap-2 p-3 pl-4 rounded-2xl border bg-card shadow-lg"
@@ -467,6 +444,29 @@ export default function Home() {
                     aria-label="Message WinkyX..."
                     />
                     <InputActions />
+                     <div className="flex items-center">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
+                                    <Speaker className="h-5 w-5"/>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="mb-2 w-64 p-4">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="speak-mode" className="font-medium">
+                                        Speak Mode
+                                    </Label>
+                                    <Switch
+                                        id="speak-mode"
+                                        checked={speakMode}
+                                        onCheckedChange={setSpeakMode}
+                                        aria-label="Toggle automatic voice replies"
+                                    />
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-2">Replies will be spoken aloud automatically.</p>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </form>
             </div>
         </div>
