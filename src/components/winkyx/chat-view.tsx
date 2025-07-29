@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Mic, Camera, File, BrainCircuit, Search } from "lucide-react";
+import { Send, Camera, File, BrainCircuit, Search } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -115,12 +115,12 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
                     <Button
                         type="button"
                         size="icon"
-                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border ${isListening ? 'listening-pulse' : ''}`}
+                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border hover:bg-background ${isListening ? 'listening-pulse' : ''}`}
                         onClick={handleListen}
                         disabled={isGenerating}
                         aria-label="Use microphone"
                     >
-                        <Image src="/voice-btn-icon.png" alt="Use microphone" width={20} height={20} />
+                        <Image src="/voice-btn-icon.png" alt="Use microphone" width={24} height={24} />
                     </Button>
                 )}
             </div>
