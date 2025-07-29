@@ -77,8 +77,8 @@ const acquireKnowledgeFlow = ai.defineFlow(
     inputSchema: AcquireKnowledgeInputSchema,
     outputSchema: AcquireKnowledgeOutputSchema,
   },
-  async input => {
-    const {output} = await knowledgePrompt(input);
+  async (input) => {
+    const { output } = await knowledgePrompt(input);
     return output!;
   }
 );
