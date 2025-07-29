@@ -20,8 +20,8 @@ export function ChatMessage({ message, children }: { message: Message, children:
           "p-4 max-w-[90%]",
           "prose prose-sm dark:prose-invert",
           role === "user"
-            ? "bg-primary text-primary-foreground ml-auto rounded-l-xl rounded-t-xl"
-            : "bg-secondary text-secondary-foreground rounded-r-xl rounded-t-xl"
+            ? "bg-secondary text-secondary-foreground ml-auto rounded-l-xl rounded-t-xl"
+            : "bg-transparent text-foreground rounded-r-xl rounded-t-xl"
         )}
       >
         {children}
