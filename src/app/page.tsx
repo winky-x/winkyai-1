@@ -1,22 +1,18 @@
 
 "use client";
 
-import { useState, useRef, useEffect, type FormEvent } from "react";
+import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
-import { Send, Mic, Speaker, Menu, Plus, Camera, Upload, Search, Sparkles } from "lucide-react";
+import { Send, Mic, Plus, Settings, Camera, Search, BrainCircuit, File, Speaker, X } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
-import ReactMarkdown from 'react-markdown';
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WinkyXAvatar } from "@/components/winkyx/winky-x-avatar";
-import Image from 'next/image';
-import { z } from "zod";
-
-const VoiceOptions = z.enum(['Algenib', 'Achernar']);
-export type VoiceOption = z.infer<typeof VoiceOptions>;
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 type Message = {
   id: string;
@@ -37,20 +33,33 @@ declare global {
   }
 }
 
+const ChatEmptyState = () => (
+    <div className="flex flex-col items-center justify-center h-full text-center px-4">
+        <div className="mb-4">
+            <WinkyXAvatar size="lg"/>
+        </div>
+        <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
+            How can I help you today?
+        </h1>
+    </div>
+);
+
+
 export default function Home() {
   const [chats, setChats] = useState<ChatSession[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [speakMode, setSpeakMode] = useState(false);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
-  const [selectedVoice, setSelectedVoice] = useState<VoiceOption>('Algenib');
-  const [voiceMode, setVoiceMode] = useState(true);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<any>(null);
+
+  const longPressTimerRef = useRef<NodeJS.Timeout>();
 
   // Load chats from localStorage on initial render
   useEffect(() => {
@@ -83,14 +92,16 @@ export default function Home() {
     if (textarea) {
       textarea.style.height = "auto";
       const scrollHeight = textarea.scrollHeight;
-      textarea.style.height = `${scrollHeight}px`;
+      // Max height to prevent infinite growth
+      const maxHeight = 200; 
+      textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
     }
   }, [input]);
 
-  const speak = async (text: string) => {
-    if (!text || !voiceMode) return;
+  const speak = useCallback(async (text: string) => {
+    if (!text) return;
     try {
-      const { audioDataUri } = await textToSpeech({ textToSpeak: text, voice: selectedVoice });
+      const { audioDataUri } = await textToSpeech({ textToSpeak: text });
       if (audioRef.current && audioDataUri) {
         audioRef.current.src = audioDataUri;
         audioRef.current.play().catch(e => console.error("Audio playback failed:", e));
@@ -100,68 +111,18 @@ export default function Home() {
         toast({
             variant: "destructive",
             title: "Speech Generation Failed",
-            description: "Could not generate audio for the response.",
+            description: "Could not generate audio for the response. Quota may be exceeded.",
         });
-    }
-  };
-
-  // Setup SpeechRecognition
-  useEffect(() => {
-    if ('webkitSpeechRecognition' in window) {
-      const recognition = new window.webkitSpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = 'en-US';
-
-      recognition.onstart = () => setIsListening(true);
-      recognition.onend = () => setIsListening(false);
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        setInput(transcript);
-        handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, transcript);
-      };
-      recognition.onerror = (event: any) => {
-        console.error("Speech recognition error:", event.error);
-        toast({
-            variant: "destructive",
-            title: "Speech Recognition Error",
-            description: `An error occurred: ${event.error}. Please ensure microphone permissions are granted.`,
-        });
-        setIsListening(false);
-      };
-      recognitionRef.current = recognition;
-    } else {
-        console.warn("SpeechRecognition not supported in this browser.");
     }
   }, [toast]);
   
-  const handleListen = () => {
-    if (!recognitionRef.current) {
-        toast({
-            title: "Browser Not Supported",
-            description: "Your browser does not support the Web Speech API. Please try Chrome or Safari.",
-        });
-        return;
-    }
-    if (isListening) {
-      recognitionRef.current?.stop();
-    } else {
-      recognitionRef.current?.start();
-    }
-  };
-
   const createNewChat = () => {
     setActiveChatId(null);
   }
 
-  const handleQuickCommand = (command: string) => {
-    setInput(command);
-    handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, command);
-  }
-
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>, customInput?: string) => {
+  const handleSubmit = useCallback(async (e: FormEvent<HTMLFormElement> | { preventDefault: () => void }, { voiceTranscription, ultraMode = false }: { voiceTranscription: string; ultraMode?: boolean }) => {
     e.preventDefault();
-    const userInput = customInput || input.trim();
+    const userInput = voiceTranscription.trim();
     if (!userInput) return;
 
     setInput("");
@@ -200,7 +161,7 @@ export default function Home() {
 
       const { smartResponse } = await generateSmartResponse({
           voiceTranscription: userInput,
-          ultraMode: false,
+          ultraMode,
           chatHistory: chatHistoryForApi,
       });
       const responseContent = smartResponse;
@@ -211,9 +172,10 @@ export default function Home() {
         content: responseContent,
       };
       
+      // Run TTS and UI update in parallel
       await Promise.all([
-        speak(responseContent),
-        (async () => {
+        speakMode ? speak(responseContent) : Promise.resolve(),
+        (() => {
              setChats(prev => prev.map(chat => 
                 chat.id === currentChatId ? {...chat, messages: [...chat.messages, assistantMessage]} : chat
             ));
@@ -243,14 +205,77 @@ export default function Home() {
     } finally {
       setIsGenerating(false);
     }
+  }, [activeChatId, chats, speak, speakMode, toast]);
+
+    // Setup SpeechRecognition
+    useEffect(() => {
+        if ('webkitSpeechRecognition' in window) {
+          const recognition = new window.webkitSpeechRecognition();
+          recognition.continuous = false;
+          recognition.interimResults = false;
+          recognition.lang = 'en-US';
+    
+          recognition.onstart = () => setIsListening(true);
+          recognition.onend = () => setIsListening(false);
+          recognition.onresult = (event: any) => {
+            const transcript = event.results[0][0].transcript;
+            setInput(transcript);
+            handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, {voiceTranscription: transcript});
+          };
+          recognition.onerror = (event: any) => {
+            console.error("Speech recognition error:", event.error);
+            toast({
+                variant: "destructive",
+                title: "Speech Recognition Error",
+                description: `An error occurred: ${event.error}. Please ensure microphone permissions are granted.`,
+            });
+            setIsListening(false);
+          };
+          recognitionRef.current = recognition;
+        } else {
+            console.warn("SpeechRecognition not supported in this browser.");
+        }
+      }, [toast, handleSubmit]);
+
+  const handleListen = () => {
+    if (!recognitionRef.current) {
+        toast({
+            title: "Browser Not Supported",
+            description: "Your browser does not support the Web Speech API. Please try Chrome or Safari.",
+        });
+        return;
+    }
+    if (isListening) {
+      recognitionRef.current?.stop();
+    } else {
+      recognitionRef.current?.start();
+    }
+  };
+
+
+  const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
+    handleSubmit(e, { voiceTranscription: input });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (!isGenerating && input.trim()) {
-        handleSubmit(e as any);
+        handleFormSubmit(e as any);
       }
+    }
+  };
+
+  const handleSendLongPressStart = () => {
+    longPressTimerRef.current = setTimeout(() => {
+        toast({ title: "Deep Research Mode Activated", description: "Your next message will use enhanced search." });
+        handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, { voiceTranscription: input, ultraMode: true });
+    }, 700); // 700ms for long press
+  };
+
+  const handleSendLongPressEnd = () => {
+    if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
     }
   };
 
@@ -258,7 +283,7 @@ export default function Home() {
     <Sheet>
         <SheetTrigger asChild>
              <Button variant="ghost" size="icon" className="absolute top-4 left-4 md:hidden">
-                <Menu className="h-6 w-6" />
+                <Settings className="h-6 w-6" />
             </Button>
         </SheetTrigger>
         <SheetContent side="left" className="w-full sm:w-80 p-0">
@@ -283,70 +308,82 @@ export default function Home() {
     </Sheet>
   )
 
-  const InputActions = () => (
-    <div className="flex items-center gap-1">
-        {input.trim() ? (
-            <Button
-                type="submit"
-                size="icon"
-                className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
-                disabled={isGenerating}
-                aria-label="Send message"
-            >
-                <Send className="h-5 w-5" />
-            </Button>
-        ) : (
+  const InputActions = () => {
+    const hasText = input.trim().length > 0;
+    
+    return (
+        <div className="flex items-center gap-2">
+           {!hasText && !activeChatId && (
             <>
+                 <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
+                    <BrainCircuit className="mr-2 h-4 w-4"/> Deep Research
+                </Button>
+                <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Search", ultraMode: false })}>
+                    <Search className="mr-2 h-4 w-4"/> Search
+                </Button>
+            </>
+           )}
+
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
+                        <Plus className="h-5 w-5"/>
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="mb-2">
+                    <DropdownMenuItem><Camera className="mr-2 h-4 w-4"/> Take Photo</DropdownMenuItem>
+                    <DropdownMenuItem><File className="mr-2 h-4 w-4"/> Upload File</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            {hasText ? (
+                 <Button
+                    type="submit"
+                    size="icon"
+                    className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
+                    disabled={isGenerating}
+                    aria-label="Send message"
+                    onMouseDown={handleSendLongPressStart}
+                    onMouseUp={handleSendLongPressEnd}
+                    onTouchStart={handleSendLongPressStart}
+                    onTouchEnd={handleSendLongPressEnd}
+                >
+                    <Send className="h-4 w-4" />
+                </Button>
+            ) : (
                 <Button
                     type="button"
                     size="icon"
-                    variant="ghost"
-                    className={`w-9 h-9 rounded-full flex-shrink-0 ${isListening ? 'listening-pulse bg-destructive text-destructive-foreground' : ''}`}
+                    className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border ${isListening ? 'listening-pulse' : ''}`}
                     onClick={handleListen}
                     disabled={isGenerating}
                     aria-label="Use microphone"
                 >
                     <Mic className="h-5 w-5" />
                 </Button>
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            className={`w-9 h-9 rounded-full flex-shrink-0 ${voiceMode ? 'bg-muted' : ''}`}
-                            disabled={isGenerating}
-                            aria-label="Toggle voice mode"
-                        >
-                            <Speaker className="h-5 w-5" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => setVoiceMode(!voiceMode)}>
-                            {voiceMode ? "Disable Voice Mode" : "Enable Voice Mode"}
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </>
-        )}
-    </div>
-);
+            )}
+        </div>
+    );
+  };
 
 
   return (
     <div className="flex h-screen bg-background text-foreground font-sans">
       <audio ref={audioRef} className="hidden" />
       
-      <aside className="hidden md:flex md:flex-col md:w-80 border-r bg-muted/30">
+      <aside className="hidden md:flex md:flex-col md:w-80 border-r bg-muted/20">
          <div className="p-4 border-b flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Chat History</h2>
+            <div className="flex items-center gap-2">
+                <WinkyXAvatar size="sm"/>
+                <h2 className="text-lg font-semibold">WinkyX</h2>
+            </div>
             <Button variant="ghost" size="icon" onClick={createNewChat}>
                 <Plus />
             </Button>
         </div>
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto p-2">
              {chats.map(chat => (
-                <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className={`block w-full text-left px-4 py-3 text-sm truncate ${activeChatId === chat.id ? 'bg-secondary' : 'hover:bg-secondary/50'}`}>
+                <button key={chat.id} onClick={() => setActiveChatId(chat.id)} className={`block w-full text-left px-3 py-2 text-sm truncate rounded-md ${activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'}`}>
                     {chat.name}
                 </button>
             ))}
@@ -354,135 +391,86 @@ export default function Home() {
       </aside>
 
       <div className="flex-1 flex flex-col relative">
-        <header className="p-4 border-b md:hidden">
+        <header className="p-2 border-b flex items-center justify-between md:hidden">
             <Sidebar />
-            <h1 className="text-center font-semibold text-lg">WinkyX</h1>
+            <h1 className="font-semibold text-lg">WinkyX</h1>
+            <Button variant="ghost" size="icon" onClick={createNewChat}>
+                <Plus />
+            </Button>
         </header>
+
         
         <main
           ref={chatContainerRef}
           className="flex-1 overflow-y-auto p-4"
         >
           {!activeChat ? (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              <WinkyXAvatar />
-              <h1 className="text-2xl font-semibold mt-4">How can I help you today?</h1>
-            </div>
+            <ChatEmptyState />
           ) : (
-            <div>
-              {activeChat.messages.map((message) => (
-                 <ChatMessage key={message.id} message={message}>
-                    <div className="relative group">
-                      {message.role === 'assistant' && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="absolute -top-2 -right-2 w-7 h-7 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={() => speak(message.content)}
-                        >
-                          <Speaker className="w-4 h-4" />
-                        </Button>
-                      )}
-                      <ReactMarkdown
-                          components={{
-                              h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-4" {...props} />,
-                              h2: ({node, ...props}) => <h2 className="text-xl font-bold my-3" {...props} />,
-                              p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed my-2" {...props} />,
-                              code: ({node, inline, className, children, ...props}) => {
-                                return !inline ? (
-                                  <div className="my-4 rounded-md bg-muted/50 border">
-                                    <pre className="p-3 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
-                                  </div>
-                                ) : (
-                                  <code className="bg-muted/50 px-1.5 py-0.5 rounded-sm font-mono text-sm" {...props}>{children}</code>
-                                )
-                              }
-                          }}
-                      >
-                          {message.content}
-                      </ReactMarkdown>
-                    </div>
-                </ChatMessage>
-              ))}
-            </div>
-          )}
-          {isGenerating && activeChatId && (
-             <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}}>
-                <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.3s]"></div>
-                    <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.15s]"></div>
-                    <div className="w-2 h-2 bg-foreground rounded-full animate-pulse"></div>
+            <>
+                <div className="prose prose-sm dark:prose-invert max-w-none">
+                {activeChat.messages.map((message) => (
+                    <ChatMessage key={message.id} message={message} onSpeak={() => speak(message.content)} />
+                ))}
                 </div>
-             </ChatMessage>
+                 {isGenerating && activeChatId && (
+                    <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}}>
+                        <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.3s]"></div>
+                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.15s]"></div>
+                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse"></div>
+                        </div>
+                    </ChatMessage>
+                )}
+            </>
           )}
         </main>
         
-        <div className="w-full px-4 pb-4">
-          <div className="relative w-full max-w-3xl mx-auto">
-            {!activeChat && (
-              <div className="flex justify-center gap-2 mb-2">
-                <Button variant="outline" onClick={() => handleQuickCommand('!search ')}>
-                  <Search className="mr-2" /> Search the web
-                </Button>
-                 <Button variant="outline" onClick={() => handleQuickCommand('!summarize ')}>
-                  <Sparkles className="mr-2" /> Deep Research
-                </Button>
-              </div>
-            )}
-            <form
-              onSubmit={handleSubmit}
-              className="flex items-end gap-2 p-3 rounded-2xl border bg-card shadow-lg"
-            >
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                     <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
-                      <Plus />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem>
-                      <Upload className="mr-2" /> Upload Image
-                    </DropdownMenuItem>
-                    <DropdownMenuItem>
-                      <Camera className="mr-2" /> Take Photo
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                     <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
-                      <Sparkles />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem onClick={() => handleQuickCommand('!search ')}>
-                        <Search className="mr-2" /> Search
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleQuickCommand('!summarize ')}>
-                        <Sparkles className="mr-2" /> Deep Research
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <textarea
-                  ref={textareaRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Ask anything..."
-                  className="w-full max-h-48 resize-none bg-transparent focus:outline-none text-base p-2"
-                  rows={1}
-                  disabled={isGenerating}
-                  aria-label="Your message"
-                />
-                <InputActions />
-            </form>
-          </div>
+        <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
+            <div className="relative w-full max-w-3xl mx-auto">
+                <div className="flex items-center justify-center mb-2">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                             <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
+                                <Speaker className="h-5 w-5"/>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="center" className="mb-2 w-64 p-4">
+                            <div className="flex items-center justify-between">
+                                 <Label htmlFor="speak-mode" className="font-medium">
+                                    Speak Mode
+                                </Label>
+                                <Switch
+                                    id="speak-mode"
+                                    checked={speakMode}
+                                    onCheckedChange={setSpeakMode}
+                                    aria-label="Toggle automatic voice replies"
+                                />
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-2">Replies will be spoken aloud automatically.</p>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+                <form
+                onSubmit={handleFormSubmit}
+                className="flex items-end gap-2 p-3 pl-4 rounded-2xl border bg-card shadow-lg"
+                >
+                    <textarea
+                    ref={textareaRef}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Message WinkyX..."
+                    className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base p-0"
+                    rows={1}
+                    disabled={isGenerating}
+                    aria-label="Message WinkyX..."
+                    />
+                    <InputActions />
+                </form>
+            </div>
         </div>
       </div>
     </div>
   );
 }
-
-    

@@ -1,11 +1,13 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
 import Image from "next/image";
 
-export function WinkyXAvatar() {
+export function WinkyXAvatar({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
+    const sizeClasses = size === 'lg' ? 'w-12 h-12' : 'w-8 h-8';
   return (
-    <Avatar className="w-8 h-8">
-      <AvatarFallback className="bg-primary text-primary-foreground">
-        <Image src="/wink.png" alt="WinkyX" width={24} height={24} />
+    <Avatar className={cn("bg-primary", sizeClasses)}>
+      <AvatarFallback className="bg-transparent text-primary-foreground">
+        <Image src="/wink.png" alt="WinkyX" width={size === 'lg' ? 32 : 20} height={size === 'lg' ? 32 : 20} />
       </AvatarFallback>
     </Avatar>
   );
