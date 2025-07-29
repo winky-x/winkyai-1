@@ -59,32 +59,41 @@ const textToSpeechFlow = ai.defineFlow(
     outputSchema: TextToSpeechOutputSchema,
   },
   async ({ textToSpeak, voice }) => {
-    const { media } = await ai.generate({
-      model: googleAI.model('gemini-2.5-flash-preview-tts'),
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: voice || 'Algenib' }, 
+    try {
+      const { media } = await ai.generate({
+        model: googleAI.model('gemini-2.5-flash-preview-tts'),
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: voice || 'Algenib' }, 
+            },
           },
         },
-      },
-      prompt: textToSpeak,
-    });
+        prompt: textToSpeak,
+      });
 
-    if (!media) {
-      throw new Error('No audio media was returned from the TTS model.');
+      if (!media) {
+        throw new Error('No audio media was returned from the TTS model.');
+      }
+
+      const audioBuffer = Buffer.from(
+        media.url.substring(media.url.indexOf(',') + 1),
+        'base64'
+      );
+      
+      const wavBase64 = await toWav(audioBuffer);
+
+      return {
+        audioDataUri: 'data:audio/wav;base64,' + wavBase64,
+      };
+    } catch (error: any) {
+        if (error.message.includes('429 Too Many Requests')) {
+            console.warn("Text-to-speech quota exceeded. Skipping audio generation.");
+            return { audioDataUri: "" };
+        }
+        console.error("Error in textToSpeechFlow:", error);
+        throw error;
     }
-
-    const audioBuffer = Buffer.from(
-      media.url.substring(media.url.indexOf(',') + 1),
-      'base64'
-    );
-    
-    const wavBase64 = await toWav(audioBuffer);
-
-    return {
-      audioDataUri: 'data:audio/wav;base64,' + wavBase64,
-    };
   }
 );
