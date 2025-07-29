@@ -69,7 +69,11 @@ export default function Home() {
         audioRef.current.src = audioDataUri;
         audioRef.current.play().catch(e => console.error("Audio playback failed:", e));
       }
-    } catch (error) {
+    } catch (error: any) {
+        if (error.message.includes('429 Too Many Requests')) {
+            console.warn("Text-to-speech quota exceeded. Skipping audio generation.");
+            return;
+        }
         console.error("Error generating speech:", error);
         toast({
             variant: "destructive",
@@ -179,7 +183,7 @@ export default function Home() {
           recognition.onresult = (event: any) => {
             const transcript = event.results[0][0].transcript;
             setInput(transcript);
-            handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, {voiceTranscription: transcript});
+            handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, {voiceTranscription: transcript, ultraMode: false});
           };
           recognition.onerror = (event: any) => {
             console.error("Speech recognition error:", event.error);
@@ -312,56 +316,82 @@ export default function Home() {
     const hasText = input.trim().length > 0;
     
     return (
-        <div className="flex items-center gap-2">
-           {!hasText && !activeChatId && (
-            <>
-                 <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
-                    <BrainCircuit className="mr-2 h-4 w-4"/> Deep Research
-                </Button>
-                <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Search", ultraMode: false })}>
-                    <Search className="mr-2 h-4 w-4"/> Search
-                </Button>
-            </>
-           )}
+        <div className="flex items-center justify-between w-full">
+            <div className="flex items-center gap-2">
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
+                            <Plus className="h-5 w-5"/>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="mb-2">
+                        <DropdownMenuItem><Camera className="mr-2 h-4 w-4"/> Take Photo</DropdownMenuItem>
+                        <DropdownMenuItem><File className="mr-2 h-4 w-4"/> Upload File</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
 
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
-                        <Plus className="h-5 w-5"/>
+                {!hasText && !activeChatId && (
+                <>
+                    <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
+                        <BrainCircuit className="mr-2 h-4 w-4"/> Deep Research
                     </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="mb-2">
-                    <DropdownMenuItem><Camera className="mr-2 h-4 w-4"/> Take Photo</DropdownMenuItem>
-                    <DropdownMenuItem><File className="mr-2 h-4 w-4"/> Upload File</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+                    <Button type="button" variant="outline" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Search", ultraMode: false })}>
+                        <Search className="mr-2 h-4 w-4"/> Search
+                    </Button>
+                </>
+               )}
+            </div>
 
-            {hasText ? (
-                 <Button
-                    type="submit"
-                    size="icon"
-                    className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
-                    disabled={isGenerating}
-                    aria-label="Send message"
-                    onMouseDown={handleSendLongPressStart}
-                    onMouseUp={handleSendLongPressEnd}
-                    onTouchStart={handleSendLongPressStart}
-                    onTouchEnd={handleSendLongPressEnd}
-                >
-                    <Send className="h-4 w-4" />
-                </Button>
-            ) : (
-                <Button
-                    type="button"
-                    size="icon"
-                    className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border ${isListening ? 'listening-pulse' : ''}`}
-                    onClick={handleListen}
-                    disabled={isGenerating}
-                    aria-label="Use microphone"
-                >
-                    <Mic className="h-5 w-5" />
-                </Button>
-            )}
+            <div className="flex items-center gap-2">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
+                            <Speaker className="h-5 w-5"/>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="mb-2 w-64 p-4">
+                        <div className="flex items-center justify-between">
+                            <Label htmlFor="speak-mode" className="font-medium">
+                                Speak Mode
+                            </Label>
+                            <Switch
+                                id="speak-mode"
+                                checked={speakMode}
+                                onCheckedChange={setSpeakMode}
+                                aria-label="Toggle automatic voice replies"
+                            />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2">Replies will be spoken aloud automatically.</p>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
+                {hasText ? (
+                     <Button
+                        type="submit"
+                        size="icon"
+                        className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
+                        disabled={isGenerating}
+                        aria-label="Send message"
+                        onMouseDown={handleSendLongPressStart}
+                        onMouseUp={handleSendLongPressEnd}
+                        onTouchStart={handleSendLongPressStart}
+                        onTouchEnd={handleSendLongPressEnd}
+                    >
+                        <Send className="h-4 w-4" />
+                    </Button>
+                ) : (
+                    <Button
+                        type="button"
+                        size="icon"
+                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border ${isListening ? 'listening-pulse' : ''}`}
+                        onClick={handleListen}
+                        disabled={isGenerating}
+                        aria-label="Use microphone"
+                    >
+                        <Mic className="h-5 w-5" />
+                    </Button>
+                )}
+            </div>
         </div>
     );
   };
@@ -430,43 +460,20 @@ export default function Home() {
             <div className="relative w-full max-w-3xl mx-auto">
                 <form
                 onSubmit={handleFormSubmit}
-                className="flex items-end gap-2 p-3 pl-4 rounded-2xl border bg-card shadow-lg"
+                className="flex flex-col gap-2 p-3 rounded-2xl border bg-card shadow-lg"
                 >
                     <textarea
-                    ref={textareaRef}
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Message WinkyX..."
-                    className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base p-0"
-                    rows={1}
-                    disabled={isGenerating}
-                    aria-label="Message WinkyX..."
+                        ref={textareaRef}
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Message WinkyX..."
+                        className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base p-0"
+                        rows={1}
+                        disabled={isGenerating}
+                        aria-label="Message WinkyX..."
                     />
                     <InputActions />
-                     <div className="flex items-center">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
-                                    <Speaker className="h-5 w-5"/>
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="mb-2 w-64 p-4">
-                                <div className="flex items-center justify-between">
-                                    <Label htmlFor="speak-mode" className="font-medium">
-                                        Speak Mode
-                                    </Label>
-                                    <Switch
-                                        id="speak-mode"
-                                        checked={speakMode}
-                                        onCheckedChange={setSpeakMode}
-                                        aria-label="Toggle automatic voice replies"
-                                    />
-                                </div>
-                                <p className="text-xs text-muted-foreground mt-2">Replies will be spoken aloud automatically.</p>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
                 </form>
             </div>
         </div>
