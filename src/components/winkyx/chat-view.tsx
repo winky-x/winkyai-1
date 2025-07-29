@@ -7,7 +7,6 @@ import { Send, Mic, Plus, Camera, File, BrainCircuit, Search, Speaker } from "lu
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { WinkyXAvatar } from "@/components/winkyx/winky-x-avatar";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ChatSession } from "@/lib/types";
@@ -240,7 +239,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
      <div className="relative w-full max-w-3xl mx-auto">
         <form
         onSubmit={handleFormSubmit}
-        className="flex flex-col gap-2 p-3 rounded-2xl border bg-card shadow-lg"
+        className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
         >
             <textarea
                 ref={textareaRef}
