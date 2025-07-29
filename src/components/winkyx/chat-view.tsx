@@ -222,6 +222,23 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     onMessageSubmit({ userInput, ultraMode });
   }, [onMessageSubmit]);
 
+  const handleRegenerate = useCallback(() => {
+    if (!activeChat || activeChat.messages.length === 0) return;
+
+    const lastUserMessage = [...activeChat.messages].reverse().find(m => m.role === 'user');
+    
+    if (lastUserMessage) {
+        onMessageSubmit({ userInput: lastUserMessage.content, ultraMode: false });
+    } else {
+        toast({
+            variant: "destructive",
+            title: "Cannot regenerate",
+            description: "No previous user message found to regenerate a response from.",
+        });
+    }
+  }, [activeChat, onMessageSubmit, toast]);
+
+
   // Setup SpeechRecognition
   useEffect(() => {
     if ('webkitSpeechRecognition' in window) {
@@ -335,13 +352,18 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
             </ChatEmptyState>
           ) : (
             <>
-                <div className="prose prose-sm dark:prose-invert max-w-none">
+                <div className="max-w-none">
                 {activeChat.messages.map((message) => (
-                    <ChatMessage key={message.id} message={message} onSpeak={() => onSpeak(message.content)} />
+                    <ChatMessage 
+                        key={message.id} 
+                        message={message} 
+                        onSpeak={() => onSpeak(message.content)}
+                        onRegenerate={handleRegenerate}
+                    />
                 ))}
                 </div>
                  {isGenerating && (
-                    <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}} onSpeak={() => {}}>
+                    <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}} onSpeak={() => {}} onRegenerate={() => {}}>
                         <div className="flex items-center gap-2">
                             <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.3s]"></div>
                             <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.15s]"></div>
