@@ -6,6 +6,8 @@ import { Copy, RefreshCw, Speaker } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Message } from "@/lib/types";
 import { FilePreview } from "./file-preview";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
@@ -44,7 +46,7 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
         isUser ? "justify-end" : "justify-start"
       )}
     >
-        <div className={cn("max-w-[90%] flex flex-col", isUser ? "items-end" : "items-start")}>
+        <div className={cn("max-w-[90%] flex flex-col break-words", isUser ? "items-end" : "items-start")}>
             <div className={cn(
                 "relative px-4 py-2 rounded-2xl",
                  isUser ? "bg-muted text-foreground" : "bg-transparent"
@@ -62,7 +64,14 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                         components={{
                             h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-4" {...props} />,
                             h2: ({node, ...props}) => <h2 className="text-xl font-bold my-3" {...props} />,
+                            h3: ({node, ...props}) => <h3 className="text-lg font-bold my-2" {...props} />,
                             p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed my-2" {...props} />,
+                            table: ({node, ...props}) => <Table className="my-4" {...props} />,
+                            thead: ({node, ...props}) => <TableHeader {...props} />,
+                            tbody: ({node, ...props}) => <TableBody {...props} />,
+                            tr: ({node, ...props}) => <TableRow {...props} />,
+                            th: ({node, ...props}) => <TableHead {...props} />,
+                            td: ({node, ...props}) => <TableCell {...props} />,
                             code: ({node, inline, className, children, ...props}) => {
                             return !inline ? (
                                 <div className="my-4 rounded-md bg-black/80 text-white border">
