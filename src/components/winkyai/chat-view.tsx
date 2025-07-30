@@ -285,7 +285,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     const lastUserMessage = [...activeChat.messages].reverse().find(m => m.role === 'user');
     
     if (lastUserMessage) {
-        onMessageSubmit({ userInput: lastUserMessage.content, ultraMode: false });
+        onMessageSubmit({ userInput: lastUserMessage.contentForAI || lastUserMessage.content, ultraMode: false });
     } else {
         toast({
             variant: "destructive",
