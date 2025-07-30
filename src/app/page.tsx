@@ -224,18 +224,16 @@ export default function Home() {
         </SheetContent>
       </Sheet>
 
-      <div className="flex flex-col flex-1 h-full overflow-hidden">
-        <ChatView
-          activeChat={activeChat}
-          isGenerating={isGenerating}
-          speakMode={speakMode}
-          onSpeakModeChange={setSpeakMode}
-          onMessageSubmit={handleMessageSubmit}
-          onSpeak={(text) => speak(text)}
-          onNewChat={createNewChat}
-          onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
-        />
-      </div>
+      <ChatView
+        activeChat={activeChat}
+        isGenerating={isGenerating}
+        speakMode={speakMode}
+        onSpeakModeChange={setSpeakMode}
+        onMessageSubmit={handleMessageSubmit}
+        onSpeak={(text) => speak(text)}
+        onNewChat={createNewChat}
+        onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
+      />
     </main>
   );
 }

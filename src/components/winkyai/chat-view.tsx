@@ -46,7 +46,7 @@ const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, head
         <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
             {heading}
         </h1>
-        <div className="w-full max-w-3xl mt-8">
+        <div className="w-full max-w-3xl mt-auto">
             {children}
         </div>
     </div>
@@ -397,8 +397,8 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   
 
   return (
-    <div className="flex flex-col flex-1 h-full overflow-hidden bg-background">
-        <header className="p-2 flex items-center justify-between border-b md:border-none">
+    <div className="flex flex-col flex-1 h-screen overflow-hidden bg-background">
+        <header className="p-2 flex items-center justify-between border-b md:border-none flex-shrink-0">
              <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden">
                 <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" className="fill-foreground"><path d="M120-240v-80h720v80H120Zm0-200v-80h720v80H120Zm0-200v-80h720v80H120Z"/></svg>
             </Button>
@@ -411,39 +411,37 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
           {!activeChat ? (
             <ChatEmptyState heading={welcomeHeading}>
-                <div className="mt-auto w-full">
+                <div className="pb-4">
                     <ChatInput {...chatInputProps} />
                 </div>
             </ChatEmptyState>
           ) : (
-            <>
-                <div className="max-w-none">
-                {activeChat.messages.map((message) => (
-                    <ChatMessage 
-                        key={message.id} 
-                        message={message} 
-                        onSpeak={() => onSpeak(message.content)}
-                        onRegenerate={handleRegenerate}
-                    />
-                ))}
-                </div>
-                 {isGenerating && (
-                    <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}} onSpeak={() => {}} onRegenerate={() => {}}>
-                        <div className="flex items-center justify-center gap-1.5 h-6">
-                            <div className="waveform-bar"></div>
-                            <div className="waveform-bar"></div>
-                            <div className="waveform-bar"></div>
-                            <div className="waveform-bar"></div>
-                            <div className="waveform-bar"></div>
-                        </div>
-                    </ChatMessage>
-                )}
-            </>
+            <div className="max-w-none">
+            {activeChat.messages.map((message) => (
+                <ChatMessage 
+                    key={message.id} 
+                    message={message} 
+                    onSpeak={() => onSpeak(message.content)}
+                    onRegenerate={handleRegenerate}
+                />
+            ))}
+             {isGenerating && (
+                <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}} onSpeak={() => {}} onRegenerate={() => {}}>
+                    <div className="flex items-center justify-center gap-1.5 h-6">
+                        <div className="waveform-bar"></div>
+                        <div className="waveform-bar"></div>
+                        <div className="waveform-bar"></div>
+                        <div className="waveform-bar"></div>
+                        <div className="waveform-bar"></div>
+                    </div>
+                </ChatMessage>
+            )}
+            </div>
           )}
         </main>
         
          {activeChat && (
-            <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
+            <div className="px-4 pb-4 md:pb-6 flex-shrink-0 bg-gradient-to-t from-background via-background/80 to-transparent">
                 <ChatInput {...chatInputProps} />
             </div>
          )}
