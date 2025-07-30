@@ -10,7 +10,7 @@ import { Sidebar } from "@/components/winkyai/sidebar";
 import { ChatView } from "@/components/winkyai/chat-view";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 export default function Home() {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
@@ -212,6 +212,9 @@ export default function Home() {
       </div>
       <Sheet open={isSidebarOpen} onOpenChange={setSidebarOpen}>
         <SheetContent side="left" className="p-0 w-[260px]">
+          <SheetHeader>
+            <SheetTitle className="sr-only">WinkyAI Menu</SheetTitle>
+          </SheetHeader>
            <Sidebar
               isSidebarOpen={isSidebarOpen}
               onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
