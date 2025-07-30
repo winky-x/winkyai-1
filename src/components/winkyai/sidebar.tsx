@@ -22,15 +22,15 @@ type SidebarProps = {
 export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatSelect, onToggleSidebar, userName }: SidebarProps) {
     return (
         <div className={cn(
-            "flex flex-col bg-background text-foreground transition-all duration-300 ease-in-out h-full border-r",
-            isSidebarOpen ? "w-[260px] min-w-[260px]" : "w-20 min-w-[80px]"
+            "flex-col bg-background text-foreground transition-all duration-300 ease-in-out h-full border-r",
+            isSidebarOpen ? "w-[260px] min-w-[260px] flex" : "w-0 min-w-0 hidden md:flex md:w-20 md:min-w-[80px]"
         )}>
             <div className="p-4 flex items-center justify-between h-[65px]">
                 <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
-                     <button onClick={onToggleSidebar} className="flex-shrink-0">
+                     <div className="flex-shrink-0">
                         <Image src="/logo-black.png" alt="WinkyAI Logo" width={24} height={24} className="dark:hidden" />
                         <Image src="/logo.png" alt="WinkyAI Logo" width={24} height={24} className="hidden dark:inline" />
-                    </button>
+                    </div>
                 </div>
             </div>
             
@@ -40,7 +40,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         <Button
                             onClick={onNewChat}
                             className={cn(
-                                'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md hover:bg-muted justify-center'
+                                'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md active:bg-muted justify-center'
                             )}
                             aria-label="New Chat"
                             variant="ghost"
@@ -49,7 +49,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         </Button>
                          <Button
                             className={cn(
-                                'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md hover:bg-muted justify-center'
+                                'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md active:bg-muted justify-center'
                             )}
                             aria-label="Search"
                             variant="ghost"
@@ -58,7 +58,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         </Button>
                          <Link href="/explore">
                             <Button
-                                className={cn('flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md hover:bg-muted justify-center')}
+                                className={cn('flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md active:bg-muted justify-center')}
                                 aria-label="Explore"
                                 variant="ghost"
                             >
@@ -67,7 +67,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         </Link>
                          <Link href="/settings">
                             <Button
-                                className={cn('flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md hover:bg-muted justify-center')}
+                                className={cn('flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md active:bg-muted justify-center')}
                                 aria-label="Settings"
                                 variant="ghost"
                             >
@@ -104,7 +104,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                             onClick={() => onChatSelect(chat.id)}
                             className={cn(
                                 'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md',
-                                activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'
+                                activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'active:bg-muted'
                             )}
                         >
                            {chat.name}

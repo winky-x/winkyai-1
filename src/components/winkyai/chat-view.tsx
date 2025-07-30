@@ -3,15 +3,16 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Mic, Paperclip, Search, X } from "lucide-react";
+import { ArrowUp, Camera, File, Mic, Paperclip, Search, Telescope, X } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { ChatSession } from "@/lib/types";
+import type { ChatSession, AIMode } from "@/lib/types";
 import Image from "next/image";
 import { FilePreview } from "./file-preview";
+import { Badge } from "../ui/badge";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -19,27 +20,6 @@ declare global {
     webkitSpeechRecognition: any;
   }
 }
-
-const TelescopeIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M10.06 14.01l-3.05 3.05" />
-      <path d="M14.01 10.06l3.05-3.05" />
-      <path d="M7.01 11.05l-3.05 3.05" />
-      <path d="M12.29 21.71L2.59 12a2 2 0 0 1 0-2.82l9.7-9.7a2 2 0 0 1 2.82 0l9.7 9.7a2 2 0 0 1 0 2.82l-9.7 9.7a2 2 0 0 1-2.82 0z" />
-      <path d="m21.41 12.3-.53.53a2 2 0 0 1-2.83 0l-1.41-1.41a2 2 0 0 1 0-2.83l.53-.53" />
-      <path d="m12.3 21.41-.53.53a2 2 0 0 1-2.83 0l-1.41-1.41a2 2 0 0 1 0-2.83l.53-.53" />
-      <path d="m19.59 16.41-2.17-2.17" />
-    </svg>
-);
 
 const welcomeHeadings = [
     "How can I help you today?",
@@ -72,7 +52,7 @@ const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, head
     </div>
 );
 
-const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto }: any) => (
+const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
              <DropdownMenu>
@@ -87,16 +67,19 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasCo
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            { (
-            <div className="flex items-center gap-1">
-                <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSpecialSubmit("Deep Research")}>
-                    <TelescopeIcon className="mr-1 h-4 w-4"/> Deep Research
-                </Button>
-                <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSpecialSubmit("Search")}>
-                    <Search className="mr-1 h-4 w-4"/> Search
-                </Button>
+            <div className="hidden md:flex items-center gap-1">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                         <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
+                            <Telescope className="w-5 h-5" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => setAiMode("deep-research")}>Deep Research</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setAiMode("search")}>Search</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
-            )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -126,7 +109,7 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasCo
                  <Button
                     type="submit"
                     size="icon"
-                    className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
+                    className="w-9 h-9 rounded-full bg-primary text-primary-foreground active:bg-primary/90 flex-shrink-0"
                     disabled={isGenerating}
                     aria-label="Send message"
                     onMouseDown={handleSendLongPressStart}
@@ -140,7 +123,7 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasCo
                 <Button
                     type="button"
                     size="icon"
-                    className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border hover:bg-background`}
+                    className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border active:bg-background`}
                     onClick={handleListen}
                     disabled={isGenerating}
                     aria-label="Use microphone"
@@ -152,7 +135,7 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasCo
     </div>
 );
 
-const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, handleSpecialSubmit }: any) => {
+const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, aiMode, setAiMode }: any) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
@@ -196,6 +179,23 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            onSubmit={handleFormSubmit}
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
+               {aiMode && (
+                <div className="flex items-center justify-between p-1">
+                    <Badge variant="secondary" className="capitalize">
+                        {aiMode === "deep-research" ? <Telescope className="mr-2"/> : <Search className="mr-2"/>}
+                        {aiMode.replace('-', ' ')} Mode
+                    </Badge>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="w-6 h-6 rounded-full"
+                        onClick={() => setAiMode(null)}
+                    >
+                        <X className="w-4 h-4"/>
+                    </Button>
+                </div>
+               )}
                 {attachedFile && (
                     <div className="relative mb-2 p-2 bg-muted/50 rounded-lg max-w-fit">
                         <FilePreview file={attachedFile} />
@@ -203,7 +203,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-background hover:bg-muted"
+                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-background active:bg-muted"
                             onClick={() => setAttachedFile(null)}
                         >
                             <X className="w-4 h-4"/>
@@ -224,7 +224,8 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                 <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*,application/pdf" />
                 <input type="file" accept="image/*" capture="environment" ref={photoInputRef} onChange={handleFileChange} className="hidden" />
                <InputActions 
-                handleSpecialSubmit={handleSpecialSubmit}
+                aiMode={aiMode}
+                setAiMode={setAiMode}
                 speakMode={speakMode}
                 onSpeakModeChange={onSpeakModeChange}
                 hasContent={hasContent}
@@ -246,17 +247,20 @@ type ChatViewProps = {
     isGenerating: boolean;
     speakMode: boolean;
     onSpeakModeChange: (value: boolean) => void;
-    onMessageSubmit: (params: { userInput: string, ultraMode?: boolean, file?: { data: string, type: string, name: string} }) => Promise<void>;
+    onMessageSubmit: (params: { userInput: string, aiMode: AIMode | null, file?: { data: string, type: string, name: string} }) => Promise<void>;
     onSpeak: (text: string) => Promise<void>;
     onNewChat: () => void;
+    onToggleSidebar: () => void;
 }
 
-export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChange, onMessageSubmit, onSpeak, onNewChat }: ChatViewProps) {
+export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChange, onMessageSubmit, onSpeak, onNewChat, onToggleSidebar }: ChatViewProps) {
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const { toast } = useToast();
   const [welcomeHeading, setWelcomeHeading] = useState(welcomeHeadings[0]);
   const [attachedFile, setAttachedFile] = useState<{data: string, type: string, name: string} | null>(null);
+  const [aiMode, setAiMode] = useState<AIMode | null>(null);
+
 
   useEffect(() => {
     setWelcomeHeading(welcomeHeadings[Math.floor(Math.random() * welcomeHeadings.length)]);
@@ -267,17 +271,13 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   const recognitionRef = useRef<any>(null);
   const longPressTimerRef = useRef<NodeJS.Timeout>();
 
-  const handleSubmit = useCallback(async (userInput: string, ultraMode = false) => {
+  const handleSubmit = useCallback(async (userInput: string) => {
     if (!userInput && !attachedFile) return;
 
     setInput("");
     setAttachedFile(null);
-    await onMessageSubmit({ userInput, ultraMode, file: attachedFile });
-  }, [onMessageSubmit, attachedFile]);
-
-  const handleSpecialSubmit = async (query: string) => {
-    await onMessageSubmit({ userInput: query, ultraMode: query === "Deep Research" });
-  }
+    await onMessageSubmit({ userInput, aiMode, file: attachedFile });
+  }, [onMessageSubmit, attachedFile, aiMode]);
 
   const handleRegenerate = useCallback(() => {
     if (!activeChat || activeChat.messages.length === 0) return;
@@ -285,7 +285,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     const lastUserMessage = [...activeChat.messages].reverse().find(m => m.role === 'user');
     
     if (lastUserMessage) {
-        onMessageSubmit({ userInput: lastUserMessage.contentForAI || lastUserMessage.content, ultraMode: false });
+        onMessageSubmit({ userInput: lastUserMessage.contentForAI || lastUserMessage.content, aiMode: lastUserMessage.aiMode || null, file: lastUserMessage.file });
     } else {
         toast({
             variant: "destructive",
@@ -359,7 +359,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   const handleSendLongPressStart = () => {
     longPressTimerRef.current = setTimeout(() => {
         toast({ title: "Deep Research Mode Activated", description: "Your next message will use enhanced search." });
-        handleSubmit(input, true);
+        setAiMode("deep-research");
     }, 700); // 700ms for long press
   };
 
@@ -391,13 +391,17 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     isListening,
     speakMode,
     onSpeakModeChange,
-    handleSpecialSubmit,
+    aiMode,
+    setAiMode,
   };
   
 
   return (
     <div className="flex flex-col flex-1 h-full overflow-hidden bg-white dark:bg-gray-800">
-        <header className="p-2 flex items-center justify-between">
+        <header className="p-2 flex items-center justify-between border-b md:border-none">
+             <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" className="fill-foreground"><path d="M120-240v-80h720v80H120Zm0-200v-80h720v80H120Zm0-200v-80h720v80H120Z"/></svg>
+            </Button>
             <h1 className="font-semibold text-lg">{activeChat?.name || 'WinkyAI'}</h1>
             <Button variant="ghost" size="icon" onClick={onNewChat}>
                 <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" className="fill-foreground"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>

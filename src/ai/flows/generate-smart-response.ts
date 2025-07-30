@@ -31,27 +31,6 @@ const GenerateSmartResponseOutputSchema = z.object({
 export type GenerateSmartResponseOutput = z.infer<typeof GenerateSmartResponseOutputSchema>;
 
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
-  // Handle special commands
-  if (input.voiceTranscription.startsWith('!search ')) {
-    // This is a placeholder for the search command.
-    // A full implementation would call the knowledge acquisition flow.
-    const query = input.voiceTranscription.substring(8);
-    return { smartResponse: `Searching for "${query}"... One moment.` };
-  }
-  if (input.voiceTranscription.startsWith('!summarize ')) {
-    const textToSummarize = input.voiceTranscription.substring(11);
-    // Call a summarization prompt/flow here
-    return { smartResponse: `Summarizing: "${textToSummarize.substring(0, 50)}..."` };
-  }
-  if (input.voiceTranscription.startsWith('!translate ')) {
-    // A full implementation would parse the text and target language.
-    return { smartResponse: `Translating your text...` };
-  }
-  if (input.voiceTranscription.startsWith('!render ')) {
-    const codeToRender = input.voiceTranscription.substring(8);
-    return { smartResponse: `\`\`\`\n${codeToRender}\n\`\`\`` };
-  }
-
   return generateSmartResponseFlow(input);
 }
 
@@ -71,14 +50,9 @@ Your role is to:
 7. Add text-to-speech (TTS) with a youthful, energetic, yet calming voice and support speech-to-text (STT) for user commands.
 8. On request, provide output in specific formats (json, markdown, code, explanation, step-by-step, table, etc).
 9. Always format long answers with bold titles, bullet points, code blocks, and emojis to improve clarity and retention.
-10. Support quick commands like:
-   - !search {query} → triggers instant Google + Gemini result
-   - !summarize {text}
-   - !translate {text} to {language}
-   - !render {html or code}
   
 {{#if ultraMode}} 
-You are in Jarvis Ultra Mode. Your replies should be superintelligent, deeply insightful, and comprehensive. 
+You are in Jarvis Ultra Mode (Deep Research). Your replies should be superintelligent, deeply insightful, and comprehensive, leveraging external search tools when necessary.
 {{else}}
 You are in standard mode. Your replies should be charismatic, warm, and helpful, with a touch of Godfather-like charm.
 {{/if}}
@@ -105,5 +79,3 @@ const generateSmartResponseFlow = ai.defineFlow(
     return output!;
   }
 );
-
-    

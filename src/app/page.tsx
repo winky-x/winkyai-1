@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import type { ChatSession, Message } from "@/lib/types";
+import type { ChatSession, Message, AIMode } from "@/lib/types";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
 import { useToast } from "@/hooks/use-toast";
@@ -10,6 +10,7 @@ import { Sidebar } from "@/components/winkyai/sidebar";
 import { ChatView } from "@/components/winkyai/chat-view";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 
 export default function Home() {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
@@ -48,7 +49,7 @@ export default function Home() {
     }
   }, [toast, audio]);
 
-  const handleMessageSubmit = useCallback(async ({ userInput, ultraMode = false, file }: { userInput: string; ultraMode?: boolean, file?: { data: string, type: string, name: string} }) => {
+  const handleMessageSubmit = useCallback(async ({ userInput, aiMode, file }: { userInput: string; aiMode: AIMode | null, file?: { data: string, type: string, name: string} }) => {
     if (!userInput && !file) return;
 
     setIsGenerating(true);
@@ -79,7 +80,8 @@ export default function Home() {
       role: "user",
       content: contentForDisplay,
       contentForAI: contentForAI,
-      file: fileForMessage
+      file: fileForMessage,
+      aiMode: aiMode || undefined,
     };
 
     let currentChatId = activeChatId;
@@ -103,8 +105,8 @@ export default function Home() {
 
     try {
       let responseContent = "";
-      if (userInput === "Deep Research" || userInput === "Search") {
-        const { knowledge } = await acquireKnowledgeFromVoiceInput({ voiceInput: userInput });
+      if (aiMode === 'deep-research' || aiMode === 'search') {
+        const { knowledge } = await acquireKnowledgeFromVoiceInput({ voiceInput: contentForAI });
         responseContent = knowledge;
       } else {
           const chatHistoryForApi = (newChatCreated 
@@ -117,7 +119,7 @@ export default function Home() {
     
           const { smartResponse } = await generateSmartResponse({
               voiceTranscription: contentForAI,
-              ultraMode,
+              ultraMode: aiMode === 'deep-research',
               chatHistory: chatHistoryForApi,
           });
           responseContent = smartResponse;
@@ -197,15 +199,31 @@ export default function Home() {
 
   return (
     <main className="flex h-screen w-full overflow-hidden bg-background">
-       <Sidebar
-        isSidebarOpen={isSidebarOpen}
-        onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
-        chats={chats}
-        activeChatId={activeChatId}
-        onNewChat={createNewChat}
-        onChatSelect={setActiveChatId}
-        userName={userName}
-      />
+      <div className="hidden md:flex">
+         <Sidebar
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
+          chats={chats}
+          activeChatId={activeChatId}
+          onNewChat={createNewChat}
+          onChatSelect={setActiveChatId}
+          userName={userName}
+        />
+      </div>
+      <Sheet open={isSidebarOpen} onOpenChange={setSidebarOpen}>
+        <SheetContent side="left" className="p-0 w-[260px]">
+           <Sidebar
+              isSidebarOpen={isSidebarOpen}
+              onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
+              chats={chats}
+              activeChatId={activeChatId}
+              onNewChat={() => { createNewChat(); setSidebarOpen(false); }}
+              onChatSelect={(id) => { setActiveChatId(id); setSidebarOpen(false); }}
+              userName={userName}
+            />
+        </SheetContent>
+      </Sheet>
+
       <div className="flex flex-col flex-1 h-full overflow-hidden">
         <ChatView
           activeChat={activeChat}
@@ -215,6 +233,7 @@ export default function Home() {
           onMessageSubmit={handleMessageSubmit}
           onSpeak={(text) => speak(text)}
           onNewChat={createNewChat}
+          onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
         />
       </div>
     </main>
