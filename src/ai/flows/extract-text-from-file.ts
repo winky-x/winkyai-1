@@ -9,7 +9,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import * as pdfjs from 'pdf-parse';
 
 const ExtractTextFromFileInputSchema = z.object({
   fileDataUri: z
@@ -31,19 +30,12 @@ export async function extractTextFromFile(input: ExtractTextFromFileInput): Prom
 
 const extractTextPrompt = ai.definePrompt({
   name: 'extractTextPrompt',
-  input: {schema: z.object({
-    fileDataUri: z.string(),
-    contextText: z.string().optional(),
-  })},
+  input: {schema: ExtractTextFromFileInputSchema},
   output: {schema: ExtractTextFromFileOutputSchema},
   prompt: `You are an expert at extracting text and information from documents and images.
   Extract all the text from the provided file.
-  {{#if contextText}}
-  Here is the text extracted from a PDF. Please just return this text as your output.
-  PDF Content: {{{contextText}}}
-  {{else}}
+  
   Here is the file: {{media url=fileDataUri}}
-  {{/if}}
 
   Return the extracted text in the "extractedText" field.
   `,
@@ -56,19 +48,7 @@ const extractTextFromFileFlow = ai.defineFlow(
     outputSchema: ExtractTextFromFileOutputSchema,
   },
   async (input) => {
-    const { fileDataUri } = input;
-    const mimeType = fileDataUri.substring(fileDataUri.indexOf(':') + 1, fileDataUri.indexOf(';'));
-    
-    let promptInput: { fileDataUri: string, contextText?: string } = { fileDataUri };
-
-    if (mimeType === 'application/pdf') {
-        const base64Data = fileDataUri.substring(fileDataUri.indexOf(',') + 1);
-        const pdfBuffer = Buffer.from(base64Data, 'base64');
-        const data = await pdfjs(pdfBuffer);
-        promptInput.contextText = data.text;
-    }
-
-    const { output } = await extractTextPrompt(promptInput);
+    const { output } = await extractTextPrompt(input);
     return output!;
   }
 );
