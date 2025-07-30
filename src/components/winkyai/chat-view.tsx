@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ChatSession } from "@/lib/types";
 import Image from "next/image";
+import { FilePreview } from "./file-preview";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -197,19 +198,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            >
                 {attachedFile && (
                     <div className="relative mb-2 p-2 bg-muted/50 rounded-lg max-w-fit">
-                        <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-muted">
-                                <File className="h-6 w-6 text-muted-foreground"/>
-                            </div>
-                            <div className="flex flex-col text-sm">
-                                <span className="font-medium truncate max-w-[120px]">{attachedFile.name}</span>
-                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                    <span>{Math.round(atob(attachedFile.data.split(',')[1]).length / 1024)} KB</span>
-                                    <span>&bull;</span>
-                                    <span>{attachedFile.name.split('.').pop()?.toUpperCase()}</span>
-                                </div>
-                            </div>
-                        </div>
+                        <FilePreview file={attachedFile} />
                         <Button
                             type="button"
                             variant="ghost"

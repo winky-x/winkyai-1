@@ -55,12 +55,13 @@ export default function Home() {
 
     let contentForAI = userInput;
     let contentForDisplay = userInput;
+    let fileForMessage = file;
 
     if (file) {
         try {
             const { extractedText } = await extractTextFromFile({ fileDataUri: file.data });
             contentForAI = `File: ${file.name}\n\n${extractedText}\n\n${userInput}`;
-            contentForDisplay = `File: ${file.name}\n\n${userInput}`;
+            contentForDisplay = userInput;
         } catch (error) {
             console.error("Error extracting text from file:", error);
             toast({
@@ -78,6 +79,7 @@ export default function Home() {
       role: "user",
       content: contentForDisplay,
       contentForAI: contentForAI,
+      file: fileForMessage
     };
 
     let currentChatId = activeChatId;
@@ -86,7 +88,7 @@ export default function Home() {
     if (!currentChatId) {
         const newChat: ChatSession = {
             id: crypto.randomUUID(),
-            name: userInput.split(' ').slice(0, 5).join(' ') || "New Chat",
+            name: userInput.split(' ').slice(0, 5).join(' ') || file?.name || "New Chat",
             messages: [userMessage],
         };
         setChats(prev => [newChat, ...prev]);

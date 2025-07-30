@@ -1,14 +1,11 @@
+
 import { cn } from "@/lib/utils";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "../ui/button";
 import { Copy, RefreshCw, Speaker } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-type Message = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-};
+import type { Message } from "@/lib/types";
+import { FilePreview } from "./file-preview";
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
@@ -28,7 +25,7 @@ const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => voi
 
 
 export function ChatMessage({ message, children, onSpeak, onRegenerate }: { message: Message, children?: React.ReactNode, onSpeak: () => void, onRegenerate: () => void }) {
-  const { role, content } = message;
+  const { role, content, file } = message;
   const isUser = role === 'user';
   const { toast } = useToast();
 
@@ -53,6 +50,11 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                  isUser ? "bg-muted text-foreground" : "bg-transparent"
                 )}
             >
+                {file && (
+                    <div className="mb-2">
+                        <FilePreview file={file} />
+                    </div>
+                )}
                 {children ? (
                      <div>{children}</div>
                 ) : (
