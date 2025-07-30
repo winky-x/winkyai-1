@@ -20,7 +20,7 @@ const ExtractTextFromFileInputSchema = z.object({
 export type ExtractTextFromFileInput = z.infer<typeof ExtractTextFromFileInputSchema>;
 
 const ExtractTextFromFileOutputSchema = z.object({
-  extractedText: z.string().describe('The text extracted from the file.'),
+  extractedText: z.string().describe('The text extracted from the file, or a description of the image.'),
 });
 export type ExtractTextFromFileOutput = z.infer<typeof ExtractTextFromFileOutputSchema>;
 
@@ -32,12 +32,12 @@ const extractTextPrompt = ai.definePrompt({
   name: 'extractTextPrompt',
   input: {schema: ExtractTextFromFileInputSchema},
   output: {schema: ExtractTextFromFileOutputSchema},
-  prompt: `You are an expert at extracting text and information from documents and images.
-  Extract all the text from the provided file.
+  prompt: `You are an expert at analyzing images and documents.
+  Analyze the provided file. If the file is an image, describe what you see in the image, including any people, objects, or scenes. If the file is a document or contains significant text, extract all the text.
   
   Here is the file: {{media url=fileDataUri}}
 
-  Return the extracted text in the "extractedText" field.
+  Return the description or extracted text in the "extractedText" field.
   `,
 });
 
