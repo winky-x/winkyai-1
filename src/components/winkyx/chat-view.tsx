@@ -375,9 +375,11 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
           )}
         </main>
         
-         <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
-            <ChatInput {...chatInputProps} />
-        </div>
+         {activeChat && (
+            <div className="px-4 pb-4 md:pb-6 sticky bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent">
+                <ChatInput {...chatInputProps} />
+            </div>
+         )}
       </div>
   );
 }
