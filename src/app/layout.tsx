@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'WinkyX',
+  title: 'WinkyAI',
   description: 'Your personal voice alchemist for smart, contextual, and humorous conversations.',
 };
 

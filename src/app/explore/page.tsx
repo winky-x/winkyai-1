@@ -31,7 +31,7 @@ export default function ExplorePage() {
             <div className="text-center mb-12">
                 <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-4">Explore What's Possible</h1>
                 <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">
-                    Discover the powerful features that make WinkyX your ultimate AI companion for research, creativity, and more.
+                    Discover the powerful features that make WinkyAI your ultimate AI companion for research, creativity, and more.
                 </p>
             </div>
 

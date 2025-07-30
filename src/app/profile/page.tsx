@@ -11,7 +11,7 @@ import { useState } from "react";
 
 export default function ProfilePage() {
     const { toast } = useToast();
-    const [name, setName] = useState("WinkyX User");
+    const [name, setName] = useState("WinkyAI User");
     const [email, setEmail] = useState("user@example.com");
 
     const handleSaveChanges = (e: React.FormEvent) => {

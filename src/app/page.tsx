@@ -6,8 +6,8 @@ import type { ChatSession, Message } from "@/lib/types";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
 import { useToast } from "@/hooks/use-toast";
-import { Sidebar } from "@/components/winkyx/sidebar";
-import { ChatView } from "@/components/winkyx/chat-view";
+import { Sidebar } from "@/components/winkyai/sidebar";
+import { ChatView } from "@/components/winkyai/chat-view";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
 

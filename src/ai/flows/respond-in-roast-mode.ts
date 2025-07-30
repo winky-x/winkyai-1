@@ -25,7 +25,7 @@ const prompt = ai.definePrompt({
   name: 'respondInRoastModePrompt',
   input: {schema: RespondInRoastModeInputSchema},
   output: {schema: RespondInRoastModeOutputSchema},
-  prompt: `You are WinkyX, a confident, humorous, and playful AI assistant.
+  prompt: `You are WinkyAI, a confident, humorous, and playful AI assistant.
 
   Respond to the following query in a confident, slightly humorous and playful tone:
 

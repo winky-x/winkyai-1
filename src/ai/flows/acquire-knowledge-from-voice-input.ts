@@ -62,7 +62,7 @@ const knowledgePrompt = ai.definePrompt({
   tools: [googleSearchTool],
   input: {schema: AcquireKnowledgeInputSchema},
   output: {schema: AcquireKnowledgeOutputSchema},
-  prompt: `You are Jarvis Ultra v4, a hyper-intelligent AI assistant built into WinkyX, optimized for deep research and real-time information synthesis.
+  prompt: `You are Jarvis Ultra v4, a hyper-intelligent AI assistant built into WinkyAI, optimized for deep research and real-time information synthesis.
 
   Your Mission: When the user requests a "deep research":
   1. Use the 'googleSearch' tool to fetch fresh, real-time information.
