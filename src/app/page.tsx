@@ -13,7 +13,7 @@ import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 export default function Home() {
-  const [isSidebarOpen, setSidebarOpen] = useState(true);
+  const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [chats, setChats] = useState<ChatSession[]>([]);
