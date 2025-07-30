@@ -60,31 +60,29 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                 {children ? (
                      <div>{children}</div>
                 ) : (
-                    <ReactMarkdown
-                        components={{
-                            h1: ({node, ...props}) => <h1 className="text-2xl font-bold my-4" {...props} />,
-                            h2: ({node, ...props}) => <h2 className="text-xl font-bold my-3" {...props} />,
-                            h3: ({node, ...props}) => <h3 className="text-lg font-bold my-2" {...props} />,
-                            p: ({node, ...props}) => <p className="whitespace-pre-wrap leading-relaxed my-2" {...props} />,
-                            table: ({node, ...props}) => <Table className="my-4" {...props} />,
-                            thead: ({node, ...props}) => <TableHeader {...props} />,
-                            tbody: ({node, ...props}) => <TableBody {...props} />,
-                            tr: ({node, ...props}) => <TableRow {...props} />,
-                            th: ({node, ...props}) => <TableHead {...props} />,
-                            td: ({node, ...props}) => <TableCell {...props} />,
-                            code: ({node, inline, className, children, ...props}) => {
-                            return !inline ? (
-                                <div className="my-4 rounded-md bg-black/80 text-white border">
-                                <pre className="p-3 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
-                                </div>
-                            ) : (
-                                <code className="bg-muted/50 px-1.5 py-0.5 rounded-sm font-mono text-sm" {...props}>{children}</code>
-                            )
-                            }
-                        }}
-                    >
-                        {content}
-                    </ReactMarkdown>
+                    <div className="prose dark:prose-invert prose-p:whitespace-pre-wrap prose-p:leading-relaxed prose-p:my-2 prose-h1:text-2xl prose-h1:font-bold prose-h1:my-4 prose-h2:text-xl prose-h2:font-bold prose-h2:my-3 prose-h3:text-lg prose-h3:font-bold prose-h3:my-2 prose-table:not-prose">
+                        <ReactMarkdown
+                            components={{
+                                table: ({node, ...props}) => <Table className="my-4" {...props} />,
+                                thead: ({node, ...props}) => <TableHeader {...props} />,
+                                tbody: ({node, ...props}) => <TableBody {...props} />,
+                                tr: ({node, ...props}) => <TableRow {...props} />,
+                                th: ({node, ...props}) => <TableHead {...props} />,
+                                td: ({node, ...props}) => <TableCell {...props} />,
+                                code: ({node, inline, className, children, ...props}) => {
+                                return !inline ? (
+                                    <div className="my-4 rounded-md bg-black/80 text-white border">
+                                    <pre className="p-3 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
+                                    </div>
+                                ) : (
+                                    <code className="bg-muted/50 px-1.5 py-0.5 rounded-sm font-mono text-sm" {...props}>{children}</code>
+                                )
+                                }
+                            }}
+                        >
+                            {content}
+                        </ReactMarkdown>
+                    </div>
                 )}
                  {!isUser && content && (
                     <MessageActionBar onCopy={handleCopy} onRegenerate={onRegenerate} onSpeak={onSpeak} />
