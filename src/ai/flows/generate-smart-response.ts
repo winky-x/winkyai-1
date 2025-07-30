@@ -95,7 +95,7 @@ Here is the conversation history:
 Now, respond to the user's latest message:
 User: {{{voiceTranscription}}}
   
-Generate your response as "smartResponse".`,
+Your entire response must be a single JSON object. The content of your response should be inside the "smartResponse" key.`,
 });
 
 const generateSmartResponseFlow = ai.defineFlow(

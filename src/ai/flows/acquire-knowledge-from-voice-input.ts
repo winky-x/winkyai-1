@@ -120,7 +120,7 @@ Your Mission:
 
 User Query: {{{voiceInput}}}
 
-Now, go research and deliver a response that is nothing short of legendary.`,
+Your entire response must be a single JSON object. The content of your response should be inside the "knowledge" key.`,
 });
 
 const acquireKnowledgeFlow = ai.defineFlow(
