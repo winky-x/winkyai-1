@@ -8,9 +8,10 @@ import { textToSpeech } from "@/ai/flows/text-to-speech";
 import { useToast } from "@/hooks/use-toast";
 import { Sidebar } from "@/components/winkyx/sidebar";
 import { ChatView } from "@/components/winkyx/chat-view";
+import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 
 export default function Home() {
-  const [isSidebarOpen, setSidebarOpen] = useState(false);
+  const [isSidebarOpen, setSidebarOpen] = useState(true);
 
   const [chats, setChats] = useState<ChatSession[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -77,17 +78,23 @@ export default function Home() {
     }
 
     try {
-      const chatHistoryForApi = (newChatCreated 
-        ? [] 
-        : chats.find(c => c.id === currentChatId)?.messages.slice(-10) || []
-      ).map(m => ({role: m.role as 'user' | 'assistant', content: m.content}));
-
-      const { smartResponse } = await generateSmartResponse({
-          voiceTranscription: userInput,
-          ultraMode,
-          chatHistory: chatHistoryForApi,
-      });
-      const responseContent = smartResponse;
+      let responseContent = "";
+      if (userInput === "Deep Research" || userInput === "Search") {
+        const { knowledge } = await acquireKnowledgeFromVoiceInput({ voiceInput: userInput });
+        responseContent = knowledge;
+      } else {
+          const chatHistoryForApi = (newChatCreated 
+            ? [] 
+            : chats.find(c => c.id === currentChatId)?.messages.slice(-10) || []
+          ).map(m => ({role: m.role as 'user' | 'assistant', content: m.content}));
+    
+          const { smartResponse } = await generateSmartResponse({
+              voiceTranscription: userInput,
+              ultraMode,
+              chatHistory: chatHistoryForApi,
+          });
+          responseContent = smartResponse;
+      }
       
       const assistantMessage: Message = {
         id: crypto.randomUUID(),

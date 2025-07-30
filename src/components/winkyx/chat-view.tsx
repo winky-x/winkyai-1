@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Search } from "lucide-react";
+import { ArrowUp, Camera, File, Mic, Search } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ChatSession } from "@/lib/types";
 import Image from "next/image";
+import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -71,7 +72,7 @@ const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, head
     </div>
 );
 
-const InputActions = ({ handleSubmit, speakMode, onSpeakModeChange, hasText, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening }: any) => (
+const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasText, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
              <DropdownMenu>
@@ -81,16 +82,16 @@ const InputActions = ({ handleSubmit, speakMode, onSpeakModeChange, hasText, isG
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="mb-2">
-                    <DropdownMenuItem><Camera className="mr-2 h-4 w-4"/> Take Photo</DropdownMenuItem>
-                    <DropdownMenuItem><File className="mr-2 h-4 w-4"/> Upload File</DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleTakePhoto}><Camera className="mr-2 h-4 w-4"/> Take Photo</DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleFileUpload}><File className="mr-2 h-4 w-4"/> Upload File</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
 
             <div className="flex items-center gap-1">
-                <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Deep Research", ultraMode: true })}>
+                <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSpecialSubmit("Deep Research")}>
                     <TelescopeIcon className="mr-1 h-4 w-4"/> Deep Research
                 </Button>
-                <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSubmit({ preventDefault: () => {} } as FormEvent, { voiceTranscription: "Search", ultraMode: false })}>
+                <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSpecialSubmit("Search")}>
                     <Search className="mr-1 h-4 w-4"/> Search
                 </Button>
             </div>
@@ -100,7 +101,7 @@ const InputActions = ({ handleSubmit, speakMode, onSpeakModeChange, hasText, isG
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
-                       <svg xmlns="http://www.w3.org/2000/svg" height="28px" viewBox="0 -960 960 960" width="28px" className="fill-foreground"><path d="M480-400q-50 0-85-35t-35-85v-240q0-50 35-85t85-35q50 0 85 35t35 85v240q0 50-35 85t-85 35Zm0-240Zm-40 520v-123q-104-14-172-93t-68-184h80q0 83 58.5 141.5T480-320q83 0 141.5-58.5T680-520h80q0 105-68 184t-172 93v123h-80Zm40-360q17 0 28.5-11.5T520-520v-240q0-17-11.5-28.5T480-800q-17 0-28.5 11.5T440-760v240q0 17 11.5 28.5T480-480Z"/></svg>
+                       <Mic className="h-5 w-5" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="mb-2 w-64 p-4">
@@ -149,9 +150,10 @@ const InputActions = ({ handleSubmit, speakMode, onSpeakModeChange, hasText, isG
     </div>
 );
 
-
-const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, activeChat, speakMode, onSpeakModeChange, handleSubmit }: any) => {
+const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, handleSpecialSubmit }: any) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const photoInputRef = useRef<HTMLInputElement>(null);
     const hasText = input.trim().length > 0;
     
     // Auto-resize textarea
@@ -165,6 +167,16 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
         }
     }, [input]);
 
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            // Handle file upload logic
+            console.log("File selected:", file.name);
+        }
+    }
+
+    const handleTakePhoto = () => photoInputRef.current?.click();
+    const handleFileUpload = () => fileInputRef.current?.click();
     
 
     return (
@@ -184,8 +196,10 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
                    disabled={isGenerating}
                    aria-label="Message WinkyX..."
                />
+                <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
+                <input type="file" accept="image/*" capture="environment" ref={photoInputRef} onChange={handleFileChange} className="hidden" />
                <InputActions 
-                handleSubmit={handleSubmit}
+                handleSpecialSubmit={handleSpecialSubmit}
                 speakMode={speakMode}
                 onSpeakModeChange={onSpeakModeChange}
                 hasText={hasText}
@@ -194,6 +208,8 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
                 handleSendLongPressEnd={handleSendLongPressEnd}
                 handleListen={handleListen}
                 isListening={isListening}
+                handleFileUpload={handleFileUpload}
+                handleTakePhoto={handleTakePhoto}
                />
            </form>
        </div>
@@ -225,13 +241,16 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   const recognitionRef = useRef<any>(null);
   const longPressTimerRef = useRef<NodeJS.Timeout>();
 
-  const handleSubmit = useCallback((e: FormEvent<HTMLFormElement> | { preventDefault: () => void }, { voiceTranscription, ultraMode = false }: { voiceTranscription: string; ultraMode?: boolean }) => {
-    e.preventDefault();
-    const userInput = voiceTranscription.trim();
+  const handleSubmit = useCallback(async (userInput: string, ultraMode = false) => {
     if (!userInput) return;
+
     setInput("");
-    onMessageSubmit({ userInput, ultraMode });
+    await onMessageSubmit({ userInput, ultraMode });
   }, [onMessageSubmit]);
+
+  const handleSpecialSubmit = async (query: string) => {
+    await onMessageSubmit({ userInput: query, ultraMode: query === "Deep Research" });
+  }
 
   const handleRegenerate = useCallback(() => {
     if (!activeChat || activeChat.messages.length === 0) return;
@@ -263,7 +282,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
         setInput(transcript);
-        handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, {voiceTranscription: transcript, ultraMode: false});
+        handleSubmit(transcript);
       };
       recognition.onerror = (event: any) => {
         console.error("Speech recognition error:", event.error);
@@ -297,7 +316,8 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
 
 
   const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
-    handleSubmit(e, { voiceTranscription: input });
+    e.preventDefault();
+    handleSubmit(input);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -312,7 +332,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   const handleSendLongPressStart = () => {
     longPressTimerRef.current = setTimeout(() => {
         toast({ title: "Deep Research Mode Activated", description: "Your next message will use enhanced search." });
-        handleSubmit({ preventDefault: () => {} } as FormEvent<HTMLFormElement>, { voiceTranscription: input, ultraMode: true });
+        handleSubmit(input, true);
     }, 700); // 700ms for long press
   };
 
@@ -340,10 +360,9 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     handleSendLongPressEnd,
     handleListen,
     isListening,
-    activeChat,
     speakMode,
     onSpeakModeChange,
-    handleSubmit
+    handleSpecialSubmit,
   };
   
 
@@ -394,7 +413,3 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
       </div>
   );
 }
-
-    
-
-    
