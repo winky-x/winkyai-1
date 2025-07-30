@@ -53,11 +53,14 @@ export default function Home() {
 
     setIsGenerating(true);
 
-    let messageContent = userInput;
+    let contentForAI = userInput;
+    let contentForDisplay = userInput;
+
     if (file) {
         try {
             const { extractedText } = await extractTextFromFile({ fileDataUri: file.data });
-            messageContent = `File: ${file.name}\n\n${extractedText}\n\n${userInput}`;
+            contentForAI = `File: ${file.name}\n\n${extractedText}\n\n${userInput}`;
+            contentForDisplay = `File: ${file.name}\n\n${userInput}`;
         } catch (error) {
             console.error("Error extracting text from file:", error);
             toast({
@@ -73,7 +76,8 @@ export default function Home() {
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: "user",
-      content: messageContent,
+      content: contentForDisplay,
+      contentForAI: contentForAI,
     };
 
     let currentChatId = activeChatId;
@@ -104,10 +108,13 @@ export default function Home() {
           const chatHistoryForApi = (newChatCreated 
             ? [] 
             : chats.find(c => c.id === currentChatId)?.messages.slice(-10) || []
-          ).map(m => ({role: m.role as 'user' | 'assistant', content: m.content}));
+          ).map(m => ({
+              role: m.role as 'user' | 'assistant', 
+              content: m.contentForAI || m.content
+          }));
     
           const { smartResponse } = await generateSmartResponse({
-              voiceTranscription: messageContent,
+              voiceTranscription: contentForAI,
               ultraMode,
               chatHistory: chatHistoryForApi,
           });
