@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Mic, Search } from "lucide-react";
+import { ArrowUp, Camera, File, Mic, Search, Send } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -71,7 +71,6 @@ const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, head
         </div>
     </div>
 );
-
 const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasText, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
@@ -87,6 +86,7 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasTe
                 </DropdownMenuContent>
             </DropdownMenu>
 
+            { (
             <div className="flex items-center gap-1">
                 <Button type="button" variant="ghost" className="text-sm font-normal" onClick={() => handleSpecialSubmit("Deep Research")}>
                     <TelescopeIcon className="mr-1 h-4 w-4"/> Deep Research
@@ -95,6 +95,7 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasTe
                     <Search className="mr-1 h-4 w-4"/> Search
                 </Button>
             </div>
+            )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -150,6 +151,7 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasTe
     </div>
 );
 
+
 const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, handleSpecialSubmit }: any) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -191,7 +193,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
                    onChange={(e) => setInput(e.target.value)}
                    onKeyDown={handleKeyDown}
                    placeholder="Message WinkyX..."
-                   className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base p-0"
+                   className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base pl-2"
                    rows={1}
                    disabled={isGenerating}
                    aria-label="Message WinkyX..."
