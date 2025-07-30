@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Sidebar } from "@/components/winkyx/sidebar";
 import { ChatView } from "@/components/winkyx/chat-view";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
+import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
 
 export default function Home() {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
@@ -47,15 +48,32 @@ export default function Home() {
     }
   }, [toast, audio]);
 
-  const handleMessageSubmit = useCallback(async ({ userInput, ultraMode = false }: { userInput: string; ultraMode?: boolean }) => {
-    if (!userInput) return;
+  const handleMessageSubmit = useCallback(async ({ userInput, ultraMode = false, file }: { userInput: string; ultraMode?: boolean, file?: { data: string, type: string, name: string} }) => {
+    if (!userInput && !file) return;
 
     setIsGenerating(true);
 
+    let messageContent = userInput;
+    if (file) {
+        try {
+            const { extractedText } = await extractTextFromFile({ fileDataUri: file.data });
+            messageContent = `File: ${file.name}\n\n${extractedText}\n\n${userInput}`;
+        } catch (error) {
+            console.error("Error extracting text from file:", error);
+            toast({
+                variant: "destructive",
+                title: "File Processing Error",
+                description: "Could not extract text from the uploaded file.",
+            });
+            setIsGenerating(false);
+            return;
+        }
+    }
+    
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: "user",
-      content: userInput,
+      content: messageContent,
     };
 
     let currentChatId = activeChatId;
@@ -64,7 +82,7 @@ export default function Home() {
     if (!currentChatId) {
         const newChat: ChatSession = {
             id: crypto.randomUUID(),
-            name: userInput.split(' ').slice(0, 5).join(' '),
+            name: userInput.split(' ').slice(0, 5).join(' ') || "New Chat",
             messages: [userMessage],
         };
         setChats(prev => [newChat, ...prev]);
@@ -89,7 +107,7 @@ export default function Home() {
           ).map(m => ({role: m.role as 'user' | 'assistant', content: m.content}));
     
           const { smartResponse } = await generateSmartResponse({
-              voiceTranscription: userInput,
+              voiceTranscription: messageContent,
               ultraMode,
               chatHistory: chatHistoryForApi,
           });

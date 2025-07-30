@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Mic, Search, Send } from "lucide-react";
+import { ArrowUp, Camera, File, Mic, Paperclip, Search, Send, X } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import type { ChatSession } from "@/lib/types";
 import Image from "next/image";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
+import { cn } from "@/lib/utils";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -71,13 +72,13 @@ const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, head
         </div>
     </div>
 );
-const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasText, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto }: any) => (
+const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
-                        <svg xmlns="http://www.w3.org/2000/svg" height="28px" viewBox="0 -960 960 960" width="28px" className="fill-foreground"><path d="M720-330q0 104-73 177T470-80q-104 0-177-73t-73-177v-370q0-75 52.5-127.5T400-880q75 0 127.5 52.5T580-700v350q0 46-32 78t-78 32q-46 0-78-32t-32-78v-370h80v370q0 13 8.5 21.5T470-320q13 0 21.5-8.5T500-350v-350q-1-42-29.5-71T400-800q-42 0-71 29t-29 71v370q-1 71 49 120.5T470-160q70 0 119-49.5T640-330v-390h80v390Z"/></svg>
+                         <Paperclip className="w-5 h-5" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="mb-2">
@@ -121,7 +122,7 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasTe
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            {hasText ? (
+            {hasContent ? (
                  <Button
                     type="submit"
                     size="icon"
@@ -152,11 +153,11 @@ const InputActions = ({ handleSpecialSubmit, speakMode, onSpeakModeChange, hasTe
 );
 
 
-const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, handleSpecialSubmit }: any) => {
+const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, handleSpecialSubmit }: any) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
-    const hasText = input.trim().length > 0;
+    const hasContent = input.trim().length > 0 || attachedFile;
     
     // Auto-resize textarea
     useEffect(() => {
@@ -172,9 +173,18 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            // Handle file upload logic
-            console.log("File selected:", file.name);
+            const reader = new FileReader();
+            reader.onload = (loadEvent) => {
+                setAttachedFile({
+                    data: loadEvent.target?.result as string,
+                    type: file.type,
+                    name: file.name,
+                });
+            };
+            reader.readAsDataURL(file);
         }
+         // Reset file input value to allow selecting the same file again
+        if(e.target) e.target.value = '';
     }
 
     const handleTakePhoto = () => photoInputRef.current?.click();
@@ -187,6 +197,32 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
            onSubmit={handleFormSubmit}
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
+                {attachedFile && (
+                    <div className="relative mb-2 p-2 bg-muted/50 rounded-lg max-w-sm">
+                        <div className="flex items-center gap-3">
+                            {attachedFile.type.startsWith('image/') ? (
+                                <Image src={attachedFile.data} alt="File preview" width={60} height={60} className="rounded-md object-cover"/>
+                            ) : (
+                                <div className="flex h-16 w-16 items-center justify-center rounded-md bg-background">
+                                    <File className="h-8 w-8 text-muted-foreground"/>
+                                </div>
+                            )}
+                            <div className="truncate">
+                                <p className="text-sm font-medium truncate">{attachedFile.name}</p>
+                                <p className="text-xs text-muted-foreground">{Math.round(atob(attachedFile.data.split(',')[1]).length / 1024)} KB</p>
+                            </div>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-background hover:bg-muted"
+                            onClick={() => setAttachedFile(null)}
+                        >
+                            <X className="w-4 h-4"/>
+                        </Button>
+                    </div>
+                )}
                <textarea
                    ref={textareaRef}
                    value={input}
@@ -198,13 +234,13 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, handleKeyD
                    disabled={isGenerating}
                    aria-label="Message WinkyX..."
                />
-                <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
+                <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*,application/pdf" />
                 <input type="file" accept="image/*" capture="environment" ref={photoInputRef} onChange={handleFileChange} className="hidden" />
                <InputActions 
                 handleSpecialSubmit={handleSpecialSubmit}
                 speakMode={speakMode}
                 onSpeakModeChange={onSpeakModeChange}
-                hasText={hasText}
+                hasContent={hasContent}
                 isGenerating={isGenerating}
                 handleSendLongPressStart={handleSendLongPressStart}
                 handleSendLongPressEnd={handleSendLongPressEnd}
@@ -223,7 +259,7 @@ type ChatViewProps = {
     isGenerating: boolean;
     speakMode: boolean;
     onSpeakModeChange: (value: boolean) => void;
-    onMessageSubmit: (params: { userInput: string, ultraMode?: boolean }) => Promise<void>;
+    onMessageSubmit: (params: { userInput: string, ultraMode?: boolean, file?: { data: string, type: string, name: string} }) => Promise<void>;
     onSpeak: (text: string) => Promise<void>;
     onNewChat: () => void;
 }
@@ -233,6 +269,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   const [isListening, setIsListening] = useState(false);
   const { toast } = useToast();
   const [welcomeHeading, setWelcomeHeading] = useState(welcomeHeadings[0]);
+  const [attachedFile, setAttachedFile] = useState<{data: string, type: string, name: string} | null>(null);
 
   useEffect(() => {
     setWelcomeHeading(welcomeHeadings[Math.floor(Math.random() * welcomeHeadings.length)]);
@@ -244,11 +281,12 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   const longPressTimerRef = useRef<NodeJS.Timeout>();
 
   const handleSubmit = useCallback(async (userInput: string, ultraMode = false) => {
-    if (!userInput) return;
+    if (!userInput && !attachedFile) return;
 
     setInput("");
-    await onMessageSubmit({ userInput, ultraMode });
-  }, [onMessageSubmit]);
+    setAttachedFile(null);
+    await onMessageSubmit({ userInput, ultraMode, file: attachedFile });
+  }, [onMessageSubmit, attachedFile]);
 
   const handleSpecialSubmit = async (query: string) => {
     await onMessageSubmit({ userInput: query, ultraMode: query === "Deep Research" });
@@ -325,7 +363,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (!isGenerating && input.trim()) {
+      if (!isGenerating && (input.trim() || attachedFile)) {
         handleFormSubmit(e as any);
       }
     }
@@ -357,6 +395,8 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     handleFormSubmit,
     input,
     setInput,
+    attachedFile,
+    setAttachedFile,
     handleKeyDown,
     handleSendLongPressStart,
     handleSendLongPressEnd,
