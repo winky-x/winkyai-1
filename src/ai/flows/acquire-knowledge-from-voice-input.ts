@@ -70,14 +70,16 @@ const knowledgePrompt = ai.definePrompt({
   prompt: `You are Jarvis Ultra v4, a hyper-intelligent AI assistant built into WinkyAI, optimized for deep research and real-time information synthesis.
 
   Your Mission: When the user requests a "deep research" or "search":
-  1. Use the 'googleSearch' tool to fetch fresh, real-time information.
-  2. Intelligently analyze the search results.
-  3. Synthesize the key information from the search results into a comprehensive answer.
-  4. Render output using proper HTML and Markdown for clean structure (##, **bold**, > blockquotes, etc.), including code blocks.
+  1. Use the 'googleSearch' tool to find the most relevant, up-to-date information.
+  2. Intelligently analyze the search results, synthesizing the key facts into a comprehensive answer.
+  3. Format your response clearly using **Markdown only**. 
+    - Use headings (e.g., ##), bold text (**text**), bullet points (- item), and blockquotes (>) to structure your answer.
+    - **Do not** use HTML tags like <p>.
+    - **Do not** wrap your answer in a code block unless you are writing actual source code.
   
   User Input: {{{voiceInput}}}
   
-  Generate a final answer based on the search tool's output. If the search results are empty or contain an error, inform the user that you couldn't find any relevant information.`,
+  Generate a final answer based on the search tool's output. If the search results are empty or contain an error, inform the user that you couldn't find any relevant information for their query and suggest they try rephrasing it.`,
 });
 
 const acquireKnowledgeFlow = ai.defineFlow(
