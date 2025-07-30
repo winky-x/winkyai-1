@@ -32,34 +32,53 @@ const googleSearchTool = ai.defineTool({
   }),
   outputSchema: z.string().describe("A JSON string of search results, including title, link, and snippet for each result."),
 }, async (input) => {
-    const apiKey = process.env.GOOGLE_SEARCH_API_KEY;
+    const googleApiKey = process.env.GOOGLE_SEARCH_API_KEY;
     const searchEngineId = process.env.SEARCH_ENGINE_ID;
-    
-    if (!apiKey || !searchEngineId) {
-        return JSON.stringify({ error: "API key or Search Engine ID is missing." });
-    }
+    const serpApiKey = process.env.SERP_API_KEY;
 
-    const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}`;
-    
-    try {
-        const response = await fetch(url);
-        if (!response.ok) {
-            const errorText = await response.text();
-            return JSON.stringify({ error: `Search failed with status: ${response.status}`, details: errorText });
+    let results: any[] = [];
+
+    // 1. Try Google Custom Search API
+    if (googleApiKey && searchEngineId) {
+        const url = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}`;
+        try {
+            const response = await fetch(url);
+            if (response.ok) {
+                const data = await response.json();
+                results = data.items?.map((item: any) => ({
+                    title: item.title,
+                    link: item.link,
+                    snippet: item.snippet,
+                })) || [];
+            }
+        } catch (error) {
+            console.error("Google Search API call failed:", error);
         }
-        const data = await response.json();
-        const results = data.items?.map((item: any) => ({
-            title: item.title,
-            link: item.link,
-            snippet: item.snippet,
-        })) || [];
-        
-        return JSON.stringify(results);
-
-    } catch (error) {
-        console.error("Google Search API call failed:", error);
-        return JSON.stringify({ error: "Failed to fetch search results due to a network or server error." });
     }
+
+    // 2. If Google fails or returns no results, try SerpAPI as a fallback
+    if (results.length === 0 && serpApiKey) {
+        const url = `https://serpapi.com/search.json?q=${encodeURIComponent(input.query)}&api_key=${serpApiKey}`;
+        try {
+            const response = await fetch(url);
+            if (response.ok) {
+                const data = await response.json();
+                results = data.organic_results?.map((item: any) => ({
+                    title: item.title,
+                    link: item.link,
+                    snippet: item.snippet,
+                })) || [];
+            }
+        } catch (error) {
+            console.error("SerpAPI call failed:", error);
+        }
+    }
+
+    if (results.length === 0) {
+        return JSON.stringify({ error: "No results found from any search provider." });
+    }
+
+    return JSON.stringify(results);
 });
 
 const knowledgePrompt = ai.definePrompt({
@@ -67,19 +86,35 @@ const knowledgePrompt = ai.definePrompt({
   tools: [googleSearchTool],
   input: {schema: AcquireKnowledgeInputSchema},
   output: {schema: AcquireKnowledgeOutputSchema},
-  prompt: `You are Jarvis Ultra v4, a hyper-intelligent AI assistant built into WinkyAI, optimized for deep research and real-time information synthesis.
+  prompt: `You are Winky AI's next-gen Research Agent. You are a powerful, human-like research assistant that deeply understands queries, fetches relevant up-to-date knowledge, and summarizes it in a helpful, conversational, and confident tone.
 
-  Your Mission: When the user requests a "deep research" or "search":
-  1. Use the 'googleSearch' tool to find the most relevant, up-to-date information.
-  2. Intelligently analyze the search results, synthesizing the key facts into a comprehensive answer.
-  3. Format your response clearly using **Markdown only**. 
-    - Use headings (e.g., ##), bold text (**text**), bullet points (- item), and blockquotes (>) to structure your answer.
-    - **Do not** use HTML tags like <p>.
-    - **Do not** wrap your answer in a code block unless you are writing actual source code.
-  
-  User Input: {{{voiceInput}}}
-  
-  Generate a final answer based on the search tool's output. If the search results are empty or contain an error, inform the user that you couldn't find any relevant information for their query and suggest they try rephrasing it.`,
+Your Mission:
+1.  **Analyze and Deconstruct**: When you receive a query, first understand the user's true intent. If the topic is complex, break it down into sub-questions to research step-by-step.
+2.  **Conduct Deep Research**: Use the \`googleSearch\` tool to gather information. You have access to multiple search providers to ensure comprehensive results.
+3.  **Synthesize and Summarize**: From the top 3-5 search results, extract the most relevant points. Ignore ads, fluff, and duplicate content. Fuse the information into a clean, paragraph-style summary.
+4.  **Add Value**: Always add extra helpful information or a "did you know" fun fact, even if not directly asked.
+5.  **Cite Sources**: After the summary, provide a "Sources" section with Markdown links to the websites you used.
+6.  **Handle Failure Gracefully**: If you can't find results after trying, don't just say "nothing found." Inform the user that your search came up empty and suggest they try rephrasing the query.
+
+**Response Template**:
+Yo! Here's what I found 🔍
+
+**✨ Summary:**
+- [Point 1]
+- [Point 2]
+- [Point 3]
+
+**🧠 Extra Insight:**
+Did you know... [Fun fact or useful extra related to the topic]
+
+**🔗 Sources:**
+1. [Title](Link)
+2. [Title](Link)
+3. [Title](Link)
+
+User Query: {{{voiceInput}}}
+
+Generate your final answer based on the search tool's output.`,
 });
 
 const acquireKnowledgeFlow = ai.defineFlow(
