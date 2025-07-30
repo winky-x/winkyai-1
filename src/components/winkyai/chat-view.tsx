@@ -70,13 +70,17 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
             <div className="flex items-center gap-1">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                         <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
-                            <Wrench className="w-5 h-5" />
+                         <Button type="button" variant="ghost" className="text-sm font-normal gap-2">
+                            <Wrench className="w-4 h-4" /> Tools
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => setAiMode("deep-research")}>Deep Research</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setAiMode("search")}>Search</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setAiMode("deep-research")}>
+                            <Telescope className="mr-2 h-4 w-4" /> Deep Research
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setAiMode("search")}>
+                            <Search className="mr-2 h-4 w-4" /> Search
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
