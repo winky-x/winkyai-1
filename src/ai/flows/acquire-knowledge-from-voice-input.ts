@@ -26,34 +26,39 @@ export async function acquireKnowledgeFromVoiceInput(input: AcquireKnowledgeInpu
 
 const googleSearchTool = ai.defineTool({
   name: 'googleSearch',
-  description: 'This tool uses a search engine to find real-time information from the web based on a query.',
+  description: 'This tool uses Google to find real-time information from the web based on a query. Use it for "search" or "deep research" requests.',
   inputSchema: z.object({
     query: z.string().describe('The search query to use for finding information.'),
   }),
   outputSchema: z.string().describe("A JSON string of search results, including title, link, and snippet for each result."),
 }, async (input) => {
-    // This example uses a free public API for demonstration.
-    // For production, consider using Google Custom Search JSON API or other robust search services.
-    const url = `https://www.google.com/search?q=${encodeURIComponent(input.query)}&tbm=nws`;
+    const apiKey = process.env.GOOGLE_SEARCH_API_KEY;
+    const searchEngineId = process.env.SEARCH_ENGINE_ID;
+    
+    if (!apiKey || !searchEngineId) {
+        return JSON.stringify({ error: "API key or Search Engine ID is missing." });
+    }
+
+    const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}`;
     
     try {
-        const response = await fetch(`https://api.scraperapi.com?api_key=${process.env.SCRAPER_API_KEY}&url=${encodeURIComponent(url)}`);
+        const response = await fetch(url);
         if (!response.ok) {
-            return JSON.stringify({ error: `Search failed with status: ${response.status}` });
+            const errorText = await response.text();
+            return JSON.stringify({ error: `Search failed with status: ${response.status}`, details: errorText });
         }
-        const html = await response.text();
-
-        // This is a placeholder for actual HTML parsing. 
-        // A real implementation would use a library like Cheerio to robustly parse the HTML.
-        // For this example, we'll return a simplified message.
-        if (html) {
-             return "Search successful. Content was retrieved and passed to the model for summarization.";
-        }
-        return "Could not find relevant information.";
+        const data = await response.json();
+        const results = data.items?.map((item: any) => ({
+            title: item.title,
+            link: item.link,
+            snippet: item.snippet,
+        })) || [];
+        
+        return JSON.stringify(results);
 
     } catch (error) {
-        console.error("Search API call failed:", error);
-        return JSON.stringify({ error: "Failed to fetch search results." });
+        console.error("Google Search API call failed:", error);
+        return JSON.stringify({ error: "Failed to fetch search results due to a network or server error." });
     }
 });
 
@@ -64,18 +69,15 @@ const knowledgePrompt = ai.definePrompt({
   output: {schema: AcquireKnowledgeOutputSchema},
   prompt: `You are Jarvis Ultra v4, a hyper-intelligent AI assistant built into WinkyAI, optimized for deep research and real-time information synthesis.
 
-  Your Mission: When the user requests a "deep research":
+  Your Mission: When the user requests a "deep research" or "search":
   1. Use the 'googleSearch' tool to fetch fresh, real-time information.
-  2. Simultaneously use your internal Gemini 1.5 knowledge base.
-  3. Intelligently compare both sources.
-  4. Merge insights into a combined, synthesized answer with facts from the web and reasoning from your model.
-  5. Render output using proper HTML and Markdown for clean structure (##, **bold**, > blockquotes, etc.), including code blocks.
-  
-  Highlight where each part came from (e.g., 🧠 Gemini | 🌐 Google Search).
+  2. Intelligently analyze the search results.
+  3. Synthesize the key information from the search results into a comprehensive answer.
+  4. Render output using proper HTML and Markdown for clean structure (##, **bold**, > blockquotes, etc.), including code blocks.
   
   User Input: {{{voiceInput}}}
   
-  Generate a final answer based on the search tool's output and your internal knowledge.`,
+  Generate a final answer based on the search tool's output. If the search results are empty or contain an error, inform the user that you couldn't find any relevant information.`,
 });
 
 const acquireKnowledgeFlow = ai.defineFlow(
@@ -89,5 +91,3 @@ const acquireKnowledgeFlow = ai.defineFlow(
     return output!;
   }
 );
-
-    
