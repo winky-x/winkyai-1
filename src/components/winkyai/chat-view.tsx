@@ -423,10 +423,12 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
                 </div>
                  {isGenerating && (
                     <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}} onSpeak={() => {}} onRegenerate={() => {}}>
-                        <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.3s]"></div>
-                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse [animation-delay:-0.15s]"></div>
-                            <div className="w-2 h-2 bg-foreground rounded-full animate-pulse"></div>
+                        <div className="flex items-center justify-center gap-1.5 h-6">
+                            <div className="waveform-bar"></div>
+                            <div className="waveform-bar"></div>
+                            <div className="waveform-bar"></div>
+                            <div className="waveform-bar"></div>
+                            <div className="waveform-bar"></div>
                         </div>
                     </ChatMessage>
                 )}
