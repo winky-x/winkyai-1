@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Mic, Paperclip, Search, Telescope, X } from "lucide-react";
+import { ArrowUp, Camera, File, Mic, Paperclip, Search, Telescope, X, Wrench } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -67,11 +67,11 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            <div className="hidden md:flex items-center gap-1">
+            <div className="flex items-center gap-1">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                          <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
-                            <Telescope className="w-5 h-5" />
+                            <Wrench className="w-5 h-5" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
