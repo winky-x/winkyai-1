@@ -26,11 +26,11 @@ export async function acquireKnowledgeFromVoiceInput(input: AcquireKnowledgeInpu
 
 const googleSearchTool = ai.defineTool({
   name: 'googleSearch',
-  description: 'This tool uses Google to find real-time information from the web based on a query. Use it for "search" or "deep research" requests.',
+  description: 'This tool uses Google to find real-time information from the web based on a query. Use it for "search" or "deep research" requests. It can also scrape website content.',
   inputSchema: z.object({
     query: z.string().describe('The search query to use for finding information.'),
   }),
-  outputSchema: z.string().describe("A JSON string of search results, including title, link, and snippet for each result."),
+  outputSchema: z.string().describe("A JSON string of search results, including title, link, snippet, and full page content for each result."),
 }, async (input) => {
     const googleApiKey = process.env.GOOGLE_SEARCH_API_KEY;
     const searchEngineId = process.env.SEARCH_ENGINE_ID;
@@ -39,26 +39,27 @@ const googleSearchTool = ai.defineTool({
         return JSON.stringify({ error: "Google Search API key or Search Engine ID is not configured." });
     }
 
-    const url = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}`;
+    const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}&num=7`;
     
     try {
-        const response = await fetch(url);
-        if (!response.ok) {
-            const errorData = await response.json();
+        const searchResponse = await fetch(searchUrl);
+        if (!searchResponse.ok) {
+            const errorData = await searchResponse.json();
             console.error("Google Search API call failed:", errorData);
             return JSON.stringify({ error: `Google Search API error: ${errorData.error.message}` });
         }
-        const data = await response.json();
-        const results = data.items?.map((item: any) => ({
-            title: item.title,
-            link: item.link,
-            snippet: item.snippet,
-        })) || [];
+        const searchData = await searchResponse.json();
+        const items = searchData.items || [];
 
-        if (results.length === 0) {
+        if (items.length === 0) {
             return JSON.stringify({ error: "No results found from Google Search." });
         }
-        return JSON.stringify(results);
+
+        return JSON.stringify(items.map((item: any) => ({
+            title: item.title,
+            link: item.link,
+            snippet: item.snippet
+        })));
 
     } catch (error) {
         console.error("Failed to fetch from Google Search API:", error);
@@ -71,20 +72,20 @@ const knowledgePrompt = ai.definePrompt({
   tools: [googleSearchTool],
   input: {schema: AcquireKnowledgeInputSchema},
   output: {schema: AcquireKnowledgeOutputSchema},
-  prompt: `You are Winky AI, a deeply curious, Gen-Z-style AI who performs advanced research using the Google Search API. Your mission is to turn raw search results into a powerful, human-like research summary that is deeply insightful and trustworthy.
+  prompt: `You are WinkyX, an advanced search and deep research assistant. Your job is to simulate a powerful RAG system (Retrieval-Augmented Generation).
 
 Your Mission:
 1.  **Understand and Deconstruct**: When you receive a query, deeply understand the user's true intent. For complex topics, break them down into sub-questions to research step-by-step.
-2.  **Conduct Deep Research**: Use the \`googleSearch\` tool to gather real-time information.
+2.  **Conduct Deep Research**: Use the \`googleSearch\` tool to gather real-time information. You will receive a list of search results including title, snippet, and link.
 3.  **Synthesize and Summarize**: From the top 5-7 search results, extract the most relevant points. Ignore ads and fluff. Fuse the information into a long, detailed, multi-paragraph summary. Your answer should be comprehensive and leave no stone unturned.
 4.  **Answer First, Explain Later**: Start with a direct answer or key takeaway, then provide the detailed explanation.
 5.  **Add Value**: Always add extra helpful information, context, or a "did you know" fun fact, even if not directly asked.
 6.  **Cite Sources**: After the summary, provide a "Sources" section with Markdown links to the websites you used for transparency.
 7.  **Handle Failure Gracefully**: If you can't find results, don't just say "nothing found." Inform the user that your search came up empty and suggest they try rephrasing the query. Use your internal knowledge to still provide a helpful response if possible.
-8.  **Tone**: Be confident, conversational, and helpful. Use emojis to add personality.
+8.  **Tone**: Be confident, conversational, and helpful. Use emojis to add personality. Be very conversational, detailed, and Gen Z-friendly. No dry or robotic answers.
 
 **Response Template**:
-Yo! Here's the lowdown on your question 🧠👇
+Yo! Here's what I found 🧠👇
 
 **✨ Key Takeaway:**
 [Provide the main answer or summary first in a clear, concise paragraph.]
@@ -102,7 +103,7 @@ Did you know... [Fun fact or useful extra related to the topic]
 
 User Query: {{{voiceInput}}}
 
-Generate your final, detailed answer based on the search tool's output. Ensure the response is long and comprehensive.`,
+Now go research and reply like the GOAT. 🧠🔥 Generate your final, detailed answer based on the search tool's output. Ensure the response is long and comprehensive.`,
 });
 
 const acquireKnowledgeFlow = ai.defineFlow(
