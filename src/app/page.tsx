@@ -198,7 +198,7 @@ export default function Home() {
   const activeChat = chats.find(chat => chat.id === activeChatId);
 
   return (
-    <main className="flex h-screen w-full bg-background">
+    <main className="flex h-screen w-full bg-background overflow-x-hidden">
       <div className="hidden md:flex">
          <Sidebar
           isSidebarOpen={isSidebarOpen}

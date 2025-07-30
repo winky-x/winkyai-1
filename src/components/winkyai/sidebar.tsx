@@ -3,7 +3,7 @@
 
 import type { ChatSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Compass, Menu, Plus, Search, Settings, X } from "lucide-react";
+import { Compass, Plus, Settings } from "lucide-react";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import { UserAvatar } from "./user-avatar";
@@ -33,26 +33,11 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                     </button>
                     {isSidebarOpen && <span className="font-semibold text-lg">WinkyAI</span>}
                 </div>
-                 {isSidebarOpen && (
-                    <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="flex-shrink-0">
-                        <X className="w-5 h-5" />
-                    </Button>
-                 )}
             </div>
             
             <div className={cn("flex-1 overflow-y-auto p-2 space-y-2")}>
                  {!isSidebarOpen && (
                     <div className="flex flex-col items-center space-y-2">
-                        <Button
-                            onClick={onToggleSidebar}
-                            className={cn(
-                                'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md active:bg-muted justify-center'
-                            )}
-                            aria-label="Open Sidebar"
-                            variant="ghost"
-                        >
-                            <Menu className="w-5 h-5" />
-                        </Button>
                         <Button
                             onClick={onNewChat}
                             className={cn(
