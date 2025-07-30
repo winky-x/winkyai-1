@@ -3,7 +3,7 @@
 
 import type { ChatSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Compass, Plus, Settings } from "lucide-react";
+import { Compass, PanelLeftClose, PanelLeftOpen, Plus, Settings, X } from "lucide-react";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import { UserAvatar } from "./user-avatar";
@@ -25,7 +25,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
             "flex-col bg-background text-foreground transition-all duration-300 ease-in-out h-full border-r",
             isSidebarOpen ? "w-[260px] min-w-[260px] flex" : "w-0 min-w-0 hidden md:flex md:w-20 md:min-w-[80px]"
         )}>
-            <div className="p-4 flex items-center justify-between h-[65px]">
+            <div className="p-4 flex items-center justify-between h-[65px] flex-shrink-0">
                 <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
                      <button onClick={onToggleSidebar} className="flex-shrink-0">
                         <Image src="/logo-black.png" alt="WinkyAI Logo" width={24} height={24} className="dark:hidden" />
@@ -33,6 +33,11 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                     </button>
                     {isSidebarOpen && <span className="font-semibold text-lg">WinkyAI</span>}
                 </div>
+                 {isSidebarOpen && (
+                    <button onClick={onToggleSidebar} className="md:hidden">
+                        <X className="w-5 h-5"/>
+                    </button>
+                 )}
             </div>
             
             <div className={cn("flex-1 overflow-y-auto p-2 space-y-2")}>

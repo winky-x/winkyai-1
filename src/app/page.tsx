@@ -13,7 +13,8 @@ import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 export default function Home() {
-  const [isSidebarOpen, setSidebarOpen] = useState(false);
+  const [isSidebarOpen, setSidebarOpen] = useState(true);
+  const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [chats, setChats] = useState<ChatSession[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -210,22 +211,25 @@ export default function Home() {
           userName={userName}
         />
       </div>
-      <Sheet open={isSidebarOpen} onOpenChange={setSidebarOpen}>
-        <SheetContent side="left" className="p-0 w-[260px]">
-          <SheetHeader>
-            <SheetTitle className="sr-only">WinkyAI Menu</SheetTitle>
-          </SheetHeader>
-           <Sidebar
-              isSidebarOpen={isSidebarOpen}
-              onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
-              chats={chats}
-              activeChatId={activeChatId}
-              onNewChat={() => { createNewChat(); setSidebarOpen(false); }}
-              onChatSelect={(id) => { setActiveChatId(id); setSidebarOpen(false); }}
-              userName={userName}
-            />
-        </SheetContent>
-      </Sheet>
+       <div className="md:hidden">
+        <Sheet open={isMobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+            <SheetContent side="left" className="p-0 w-[260px]">
+            <SheetHeader>
+                <SheetTitle className="sr-only">WinkyAI Menu</SheetTitle>
+            </SheetHeader>
+            <Sidebar
+                isSidebarOpen={true} // Always open in mobile sheet view
+                onToggleSidebar={() => setMobileSidebarOpen(false)}
+                chats={chats}
+                activeChatId={activeChatId}
+                onNewChat={() => { createNewChat(); setMobileSidebarOpen(false); }}
+                onChatSelect={(id) => { setActiveChatId(id); setMobileSidebarOpen(false); }}
+                userName={userName}
+                />
+            </SheetContent>
+        </Sheet>
+      </div>
+
 
       <ChatView
         activeChat={activeChat}
@@ -235,7 +239,7 @@ export default function Home() {
         onMessageSubmit={handleMessageSubmit}
         onSpeak={(text) => speak(text)}
         onNewChat={createNewChat}
-        onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
+        onToggleSidebar={() => setMobileSidebarOpen(true)}
       />
     </main>
   );
