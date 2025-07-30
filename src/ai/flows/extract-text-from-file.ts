@@ -48,7 +48,16 @@ const extractTextFromFileFlow = ai.defineFlow(
     outputSchema: ExtractTextFromFileOutputSchema,
   },
   async (input) => {
-    const { output } = await extractTextPrompt(input);
-    return output!;
+    try {
+      const { output } = await extractTextPrompt(input);
+      return output!;
+    } catch (error: any) {
+      console.error("Error in extractTextFromFileFlow:", error);
+      if (error.message && error.message.includes('503 Service Unavailable')) {
+          return { extractedText: "The AI model is currently overloaded. Please try again in a few moments." };
+      }
+      // For other errors, re-throw or handle as needed
+      throw new Error("Failed to process the file.");
+    }
   }
 );
