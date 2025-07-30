@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Mic, Paperclip, Search, Send, X } from "lucide-react";
+import { ArrowUp, Camera, File, Mic, Paperclip, Search, X } from "lucide-react";
 import { ChatMessage } from "@/components/winkyx/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -11,8 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ChatSession } from "@/lib/types";
 import Image from "next/image";
-import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
-import { cn } from "@/lib/utils";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -198,18 +196,18 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
                 {attachedFile && (
-                    <div className="relative mb-2 p-2 bg-muted/50 rounded-lg max-w-sm">
+                    <div className="relative mb-2 p-2 bg-muted/50 rounded-lg max-w-fit">
                         <div className="flex items-center gap-3">
-                            {attachedFile.type.startsWith('image/') ? (
-                                <Image src={attachedFile.data} alt="File preview" width={60} height={60} className="rounded-md object-cover"/>
-                            ) : (
-                                <div className="flex h-16 w-16 items-center justify-center rounded-md bg-background">
-                                    <File className="h-8 w-8 text-muted-foreground"/>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-muted">
+                                <File className="h-6 w-6 text-muted-foreground"/>
+                            </div>
+                            <div className="flex flex-col text-sm">
+                                <span className="font-medium truncate max-w-[120px]">{attachedFile.name}</span>
+                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                    <span>{Math.round(atob(attachedFile.data.split(',')[1]).length / 1024)} KB</span>
+                                    <span>&bull;</span>
+                                    <span>{attachedFile.name.split('.').pop()?.toUpperCase()}</span>
                                 </div>
-                            )}
-                            <div className="truncate">
-                                <p className="text-sm font-medium truncate">{attachedFile.name}</p>
-                                <p className="text-xs text-muted-foreground">{Math.round(atob(attachedFile.data.split(',')[1]).length / 1024)} KB</p>
                             </div>
                         </div>
                         <Button
