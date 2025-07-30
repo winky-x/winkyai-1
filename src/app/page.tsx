@@ -106,8 +106,8 @@ export default function Home() {
     try {
       let responseContent = "";
       if (aiMode === 'deep-research' || aiMode === 'search') {
-        const { knowledge } = await acquireKnowledgeFromVoiceInput({ voiceInput: contentForAI });
-        responseContent = knowledge;
+        const response = await acquireKnowledgeFromVoiceInput({ voiceInput: contentForAI });
+        responseContent = response.knowledge;
       } else {
           const chatHistoryForApi = (newChatCreated 
             ? [] 
