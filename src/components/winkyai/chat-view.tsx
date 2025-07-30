@@ -70,7 +70,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
             <div className="flex items-center gap-1">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                         <Button type="button" variant="ghost" className="text-sm font-normal gap-2">
+                         <Button type="button" variant="ghost" className="text-sm font-normal gap-2 px-0">
                             <Wrench className="w-4 h-4" /> Tools
                         </Button>
                     </DropdownMenuTrigger>
