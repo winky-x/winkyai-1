@@ -46,9 +46,9 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
         isUser ? "justify-end" : "justify-start"
       )}
     >
-        <div className={cn("max-w-[90%] flex flex-col break-words", isUser ? "items-end" : "items-start")}>
+        <div className={cn("max-w-[90%] flex flex-col", isUser ? "items-end" : "items-start")}>
             <div className={cn(
-                "relative px-4 py-2 rounded-2xl",
+                "relative px-4 py-2 rounded-2xl break-words",
                  isUser ? "bg-muted text-foreground" : "bg-transparent"
                 )}
             >
