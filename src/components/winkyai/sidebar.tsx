@@ -3,7 +3,7 @@
 
 import type { ChatSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Compass, PanelLeftClose, PanelLeftOpen, Plus, Settings, X } from "lucide-react";
+import { Compass, PanelLeftClose, PanelLeftOpen, Plus, Settings } from "lucide-react";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import { UserAvatar } from "./user-avatar";
@@ -28,16 +28,10 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
             <div className="p-4 flex items-center justify-between h-[65px] flex-shrink-0">
                 <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
                      <button onClick={onToggleSidebar} className="flex-shrink-0">
-                        <Image src="/logo-black.png" alt="WinkyAI Logo" width={24} height={24} className="dark:hidden" />
-                        <Image src="/logo.png" alt="WinkyAI Logo" width={24} height={24} className="hidden dark:inline" />
+                        {isSidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
                     </button>
                     {isSidebarOpen && <span className="font-semibold text-lg">WinkyAI</span>}
                 </div>
-                 {isSidebarOpen && (
-                    <button onClick={onToggleSidebar} className="md:hidden">
-                        <X className="w-5 h-5"/>
-                    </button>
-                 )}
             </div>
             
             <div className={cn("flex-1 overflow-y-auto p-2 space-y-2")}>
@@ -46,7 +40,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         <Button
                             onClick={onNewChat}
                             className={cn(
-                                'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md active:bg-muted justify-center'
+                                'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md justify-center'
                             )}
                             aria-label="New Chat"
                             variant="ghost"
@@ -55,7 +49,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         </Button>
                          <Link href="/explore">
                             <Button
-                                className={cn('flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md active:bg-muted justify-center')}
+                                className={cn('flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md justify-center')}
                                 aria-label="Explore"
                                 variant="ghost"
                             >
@@ -64,7 +58,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         </Link>
                          <Link href="/settings">
                             <Button
-                                className={cn('flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md active:bg-muted justify-center')}
+                                className={cn('flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md justify-center')}
                                 aria-label="Settings"
                                 variant="ghost"
                             >
@@ -101,7 +95,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                             onClick={() => onChatSelect(chat.id)}
                             className={cn(
                                 'flex items-center gap-3 w-full text-left px-3 py-2 text-sm truncate rounded-md',
-                                activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : 'active:bg-muted'
+                                activeChatId === chat.id ? 'bg-primary/10 text-primary font-semibold' : ''
                             )}
                         >
                            {chat.name}
