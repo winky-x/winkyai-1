@@ -42,11 +42,9 @@ const welcomeHeadings = [
 
 const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, heading: string }) => (
     <div className="flex flex-col items-center justify-center h-full text-center p-4">
-        <div className="flex-1 flex flex-col justify-center items-center">
-            <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-8">
-                {heading}
-            </h1>
-        </div>
+        <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-8">
+            {heading}
+        </h1>
         <div className="w-full max-w-3xl">
             {children}
         </div>
