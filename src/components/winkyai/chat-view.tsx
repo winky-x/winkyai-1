@@ -254,7 +254,6 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                             if (aiMode) setAiMode(null);
                         }}
                     >
-                        <X className="w-4 h-4"/>
                     </Button>
                 </div>
                )}
