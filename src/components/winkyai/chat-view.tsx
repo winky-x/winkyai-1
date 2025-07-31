@@ -223,7 +223,9 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            >
                 {isTempModeActive && (
                     <div className="flex items-center justify-between mb-2">
-                         <Badge variant="secondary" className="capitalize">
+                         <Badge variant="secondary" className="capitalize flex items-center gap-2">
+                            {aiMode === 'deep-research' && <Telescope className="w-4 h-4" />}
+                            {aiMode === 'search' && <Search className="w-4 h-4" />}
                             {aiMode.replace('-', ' ')} Mode
                          </Badge>
                          <Button
