@@ -10,7 +10,7 @@ import { Sidebar } from "@/components/winkyai/sidebar";
 import { ChatView } from "@/components/winkyai/chat-view";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 import Image from "next/image";
@@ -130,6 +130,7 @@ export default function Home() {
               voiceTranscription: contentForAI,
               ultraMode: aiMode === 'deep-research',
               chatHistory: chatHistoryForApi,
+              aiMode: aiMode || null,
           });
           responseContent = response.smartResponse;
       }
@@ -222,6 +223,9 @@ export default function Home() {
        <div className="md:hidden">
         <Sheet open={isMobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
             <SheetContent side="left" className="p-0 w-[260px]">
+             <SheetHeader>
+                <SheetTitle className="sr-only">WinkyAI Menu</SheetTitle>
+              </SheetHeader>
             <Sidebar
                 isSidebarOpen={true} // Always open in mobile sheet view
                 onToggleSidebar={() => setMobileSidebarOpen(false)}
