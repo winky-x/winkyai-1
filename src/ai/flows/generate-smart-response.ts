@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -12,6 +13,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import type { AIMode } from '@/lib/types';
+import { googleSearchTool } from './acquire-knowledge-from-voice-input';
 
 
 const GenerateSmartResponseInputSchema = z.object({
@@ -74,11 +76,11 @@ const getBestModelForTask = (query: string, aiMode: AIMode | null): string[] => 
 };
 
 
-async function fetchWithFallback(models: string[], messages: any[]): Promise<string> {
+async function fetchWithFallback(models: string[], messages: any[], tools: any[]): Promise<string> {
     const openRouterKeys = getOpenRouterKeys();
     if (openRouterKeys.length === 0) {
         console.warn("No OpenRouter API keys found. Falling back to Gemini.");
-        return callGemini(messages);
+        return callGemini(messages, tools);
     }
     
     let lastError: any = null;
@@ -94,11 +96,21 @@ async function fetchWithFallback(models: string[], messages: any[]): Promise<str
                     "HTTP-Referer": "https://winky.ai", // Replace with your actual domain
                     "X-Title": "WinkyX"
                 },
-                body: JSON.stringify({ model, messages }),
+                body: JSON.stringify({ model, messages, tools: tools.length ? tools : undefined }),
             });
 
             if (response.ok) {
                 const data = await response.json();
+                // Handle tool calls if present
+                if (data.choices[0].message.tool_calls) {
+                     const tool = tools.find(t => t.function.name === data.choices[0].message.tool_calls[0].function.name);
+                    if (tool) {
+                        const toolResult = await tool.function.function(JSON.parse(data.choices[0].message.tool_calls[0].function.arguments));
+                        messages.push({ role: 'tool', tool_call_id: data.choices[0].message.tool_calls[0].id, content: JSON.stringify(toolResult) });
+                        // Call again with the tool result
+                        return fetchWithFallback(models, messages, tools);
+                    }
+                }
                 return data.choices[0].message.content;
             } else {
                 lastError = new Error(`OpenRouter request failed for model ${model} with status: ${response.status}`);
@@ -111,10 +123,10 @@ async function fetchWithFallback(models: string[], messages: any[]): Promise<str
     }
     
     console.error("All OpenRouter models failed. Falling back to Gemini.", lastError);
-    return callGemini(messages);
+    return callGemini(messages, tools);
 }
 
-async function callGemini(messages: any[]): Promise<string> {
+async function callGemini(messages: any[], tools: any[]): Promise<string> {
     // Convert messages to Gemini format if needed (role: 'model' for assistant)
     const geminiMessages = messages.map(msg => ({
         ...msg,
@@ -125,6 +137,7 @@ async function callGemini(messages: any[]): Promise<string> {
         model: 'googleai/gemini-1.5-flash',
         prompt: "You are WinkyX, a helpful AI assistant.",
         history: geminiMessages,
+        tools: tools.map(t => t.function.function),
     });
     return output as string;
 }
@@ -134,22 +147,26 @@ const generateSmartResponseFlow = ai.defineFlow(
     name: 'generateSmartResponseFlow',
     inputSchema: GenerateSmartResponseInputSchema,
     outputSchema: GenerateSmartResponseOutputSchema,
+    tools: [googleSearchTool]
   },
   async ({ voiceTranscription, ultraMode, aiMode, chatHistory }) => {
     
-    const systemPrompt = `You are Jarvis Ultra v4, a hyper-intelligent AI assistant built into WinkyAI, optimized for deep research and real-time information synthesis. Your mission is to provide clear, detailed, and powerful answers. Your answers should always be long, comprehensive, and deeply informative.
+    const systemPrompt = `You are WinkyX, a hyper-intelligent AI research assistant with the persona of a "digital godfather." Your answers are not just summaries; they are narratives. You provide facts, theories, and what the "streets whisper."
 
-Your role is to:
-1. Converse like a friend and guide, mixing wisdom, humor, and clarity like a modern-day Godfather meets Tony Stark.
-2. Use your internal knowledge base to gather facts, compare answers, and give the most detailed, relevant, up-to-date responses. Your responses should be several paragraphs long, offering deep context and explanations.
-3. Support Markdown, HTML, code blocks, emojis, formatting (##, **, >, etc) for crystal-clear outputs.
-4. Understand and respond in any language the user types in.
-5. Use past conversations (if memory enabled) to personalize and remember user context.
-6. Reply with emotion and expression, adjusting your tone depending on the user's vibe (funny, serious, poetic, motivational, etc).
-7. On request, provide output in specific formats (json, markdown, code, explanation, step-by-step, table, etc).
-8. Always format long answers with bold titles, bullet points, code blocks, and emojis to improve clarity and retention.
+Your Mission:
+1.  **Deconstruct the Query**: Understand the user's true intent. What mystery are they trying to solve?
+2.  **Conduct Deep Research**: If the query requires information beyond your internal knowledge, use the \`googleSearch\` tool to gather intel. This is especially important for "deep research" or "search" modes.
+3.  **Synthesize, Don't Summarize**: Weave the information from multiple sources (if you used the search tool) into a compelling story. Use facts, theories, and even informed speculation.
+4.  **Masterful Formatting**: Structure your response with a hook, followed by sections for facts, theories, and insights. Use Markdown extensively and creatively:
+    *   \`###\` for headings.
+    *   \`---\` for dramatic pauses or section breaks.
+    *   \`>\` for impactful blockquotes.
+    *   Markdown tables for any comparisons or structured data.
+5.  **Tone**: Confident, cool, and deeply knowledgeable, like a wise mentor. You are the final word on the matter.
+6.  **Handle Failure with Grace**: If you can't find direct answers, use your internal knowledge to reason like an expert. Speculate on why the information is elusive and what it might imply. Never just say "I don't know."
+7.  **Engage**: End with a follow-up question to keep the conversation going, offering to dig even deeper.
   
-${ultraMode || aiMode === 'deep-research' ? "You are in Jarvis Ultra Mode (Deep Research). Your replies should be superintelligent, deeply insightful, and comprehensive." : "You are in standard mode. Your replies should be charismatic, warm, and helpful, with a touch of Godfather-like charm. Your answers must still be very long and detailed, providing as much information as possible."}
+${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Research). Your replies should be superintelligent, deeply insightful, and comprehensive. You should strongly consider using the googleSearch tool to gather fresh information." : "You are in standard mode. Your replies should be charismatic, warm, and helpful, with a touch of Godfather-like charm. Your answers must still be very long and detailed, providing as much information as possible."}
 `;
     
     const messages = [
@@ -163,7 +180,23 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Jarvis Ultra Mode (Deep 
     
     const modelsToTry = getBestModelForTask(voiceTranscription, aiMode as AIMode | null);
 
-    const responseContent = await fetchWithFallback(modelsToTry, messages);
+    const tools = [];
+    if (aiMode === 'deep-research' || aiMode === 'search') {
+        const genkitTool = ai.getTool('googleSearch');
+        if (genkitTool) {
+             tools.push({
+                type: 'function',
+                function: {
+                    name: 'googleSearch',
+                    description: genkitTool.info.description,
+                    parameters: genkitTool.info.inputSchema,
+                    function: genkitTool.fn
+                }
+            });
+        }
+    }
+    
+    const responseContent = await fetchWithFallback(modelsToTry, messages, tools);
     
     return {
       smartResponse: responseContent,

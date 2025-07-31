@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow to acquire knowledge from voice input using Google Programmable Search API.
@@ -24,7 +25,7 @@ export async function acquireKnowledgeFromVoiceInput(input: AcquireKnowledgeInpu
   return acquireKnowledgeFlow(input);
 }
 
-const googleSearchTool = ai.defineTool({
+export const googleSearchTool = ai.defineTool({
   name: 'googleSearch',
   description: 'This tool uses Google to find real-time information from the web based on a query. Use it for "search" or "deep research" requests. It can also scrape website content.',
   inputSchema: z.object({

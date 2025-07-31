@@ -8,7 +8,6 @@ import { textToSpeech } from "@/ai/flows/text-to-speech";
 import { useToast } from "@/hooks/use-toast";
 import { Sidebar } from "@/components/winkyai/sidebar";
 import { ChatView } from "@/components/winkyai/chat-view";
-import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -113,27 +112,21 @@ export default function Home() {
     }
 
     try {
-      let responseContent = "";
-      if (aiMode === 'deep-research' || aiMode === 'search') {
-        const response = await acquireKnowledgeFromVoiceInput({ voiceInput: contentForAI });
-        responseContent = response.knowledge;
-      } else {
-          const chatHistoryForApi = (newChatCreated 
-            ? [] 
-            : chats.find(c => c.id === currentChatId)?.messages.slice(-10) || []
-          ).map(m => ({
-              role: m.role as 'user' | 'assistant', 
-              content: m.contentForAI || m.content
-          }));
-    
-          const response = await generateSmartResponse({
-              voiceTranscription: contentForAI,
-              ultraMode: aiMode === 'deep-research',
-              chatHistory: chatHistoryForApi,
-              aiMode: aiMode || null,
-          });
-          responseContent = response.smartResponse;
-      }
+      const chatHistoryForApi = (newChatCreated 
+        ? [] 
+        : chats.find(c => c.id === currentChatId)?.messages.slice(-10) || []
+      ).map(m => ({
+          role: m.role as 'user' | 'assistant', 
+          content: m.contentForAI || m.content
+      }));
+
+      const response = await generateSmartResponse({
+          voiceTranscription: contentForAI,
+          ultraMode: aiMode === 'deep-research',
+          chatHistory: chatHistoryForApi,
+          aiMode: aiMode || null,
+      });
+      const responseContent = response.smartResponse;
       
       const assistantMessage: Message = {
         id: crypto.randomUUID(),
