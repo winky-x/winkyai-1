@@ -127,19 +127,24 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
 }
 
 async function callGemini(messages: any[], tools: any[]): Promise<string> {
-    // Convert messages to Gemini format if needed (role: 'model' for assistant)
-    const geminiMessages = messages.map(msg => ({
-        ...msg,
-        role: msg.role === 'assistant' ? 'model' : msg.role,
-    }));
+    try {
+        // Convert messages to Gemini format if needed (role: 'model' for assistant)
+        const geminiMessages = messages.map(msg => ({
+            ...msg,
+            role: msg.role === 'assistant' ? 'model' : msg.role,
+        }));
 
-    const { output } = await ai.generate({
-        model: 'googleai/gemini-1.5-flash',
-        prompt: "You are WinkyX, a helpful AI assistant.",
-        history: geminiMessages,
-        tools: tools.map(t => t.function.function),
-    });
-    return output as string;
+        const { output } = await ai.generate({
+            model: 'googleai/gemini-1.5-flash',
+            prompt: "You are WinkyX, a helpful AI assistant.",
+            history: geminiMessages,
+            tools: tools.map(t => t.function.function),
+        });
+        return output as string;
+    } catch (error) {
+        console.error("Gemini fallback failed:", error);
+        return "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.";
+    }
 }
 
 const generateSmartResponseFlow = ai.defineFlow(
@@ -147,7 +152,6 @@ const generateSmartResponseFlow = ai.defineFlow(
     name: 'generateSmartResponseFlow',
     inputSchema: GenerateSmartResponseInputSchema,
     outputSchema: GenerateSmartResponseOutputSchema,
-    tools: [googleSearchTool]
   },
   async ({ voiceTranscription, ultraMode, aiMode, chatHistory }) => {
     
