@@ -160,7 +160,7 @@ async function callGemini(messages: any[], tools: any[]): Promise<string> {
                 ],
               },
         });
-        const text = output as string;
+        const text = output?.text;
         return text || "I apologize, but I couldn't generate a response. Please try again.";
     } catch (error) {
         console.error("Gemini fallback failed:", error);
@@ -259,5 +259,7 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
 
   return generateSmartResponseFlow({ ...input, chatHistory: historyWithSystemPrompt });
 }
+
+    
 
     
