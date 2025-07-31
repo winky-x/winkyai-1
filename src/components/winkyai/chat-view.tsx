@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, X, Wrench, Code2, ShieldOff } from "lucide-react";
+import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, Wrench, Code2, ShieldOff } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -12,7 +12,6 @@ import { Switch } from "@/components/ui/switch";
 import type { ChatSession, AIMode } from "@/lib/types";
 import Image from "next/image";
 import { FilePreview } from "./file-preview";
-import { Badge } from "../ui/badge";
 import useVisualViewportResize from "@/hooks/use-visual-viewport-resize";
 import { TooltipWrapper } from "./tooltip-wrapper";
 
@@ -54,7 +53,7 @@ const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, head
     </div>
 );
 
-const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => (
+const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
              <TooltipWrapper text="Attach File">
@@ -71,52 +70,50 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                 </DropdownMenu>
              </TooltipWrapper>
 
-            <div className="flex items-center">
-                <TooltipWrapper text="Tools & Modes">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                             <Button type="button" variant="ghost" className="text-sm font-normal gap-2 px-3" aria-label="Open tools and modes">
-                                <Wrench className="w-4 h-4" /> Tools
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                            <DropdownMenuItem onClick={() => setAiMode("deep-research")} disabled={isCodeMode || isUncensoredMode}>
-                                <Telescope className="mr-2 h-4 w-4" /> Deep Research
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setAiMode("search")} disabled={isCodeMode || isUncensoredMode}>
-                                <Search className="mr-2 h-4 w-4" /> Search
-                            </DropdownMenuItem>
-                             <DropdownMenuSeparator />
-                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                <div className="flex items-center justify-between w-full">
-                                    <Label htmlFor="code-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
-                                        <Code2 className="w-4 h-4" />
-                                        Code Mode
-                                    </Label>
-                                    <Switch
-                                        id="code-mode-switch"
-                                        checked={isCodeMode}
-                                        onCheckedChange={(checked) => { onCodeModeChange(checked); if (checked) onUncensoredModeChange(false); }}
-                                    />
-                                </div>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                 <div className="flex items-center justify-between w-full">
-                                    <Label htmlFor="uncensored-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
-                                         <ShieldOff className="w-4 h-4" />
-                                         Uncensored Mode
-                                    </Label>
-                                    <Switch
-                                        id="uncensored-mode-switch"
-                                        checked={isUncensoredMode}
-                                        onCheckedChange={(checked) => { onUncensoredModeChange(checked); if (checked) onCodeModeChange(false); }}
-                                    />
-                                </div>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </TooltipWrapper>
-            </div>
+            <TooltipWrapper text="Tools & Modes">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                         <Button type="button" variant="ghost" className="text-sm font-normal gap-2 px-3" aria-label="Open tools and modes">
+                            <Wrench className="w-4 h-4" /> Tools
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => setAiMode("deep-research")} disabled={isCodeMode || isUncensoredMode}>
+                            <Telescope className="mr-2 h-4 w-4" /> Deep Research
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setAiMode("search")} disabled={isCodeMode || isUncensoredMode}>
+                            <Search className="mr-2 h-4 w-4" /> Search
+                        </DropdownMenuItem>
+                         <DropdownMenuSeparator />
+                         <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                            <div className="flex items-center justify-between w-full">
+                                <Label htmlFor="code-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
+                                    <Code2 className="w-4 h-4" />
+                                    Code Mode
+                                </Label>
+                                <Switch
+                                    id="code-mode-switch"
+                                    checked={isCodeMode}
+                                    onCheckedChange={(checked) => { onCodeModeChange(checked); if (checked) onUncensoredModeChange(false); }}
+                                />
+                            </div>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                             <div className="flex items-center justify-between w-full">
+                                <Label htmlFor="uncensored-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
+                                     <ShieldOff className="w-4 h-4" />
+                                     Uncensored Mode
+                                </Label>
+                                <Switch
+                                    id="uncensored-mode-switch"
+                                    checked={isUncensoredMode}
+                                    onCheckedChange={(checked) => { onUncensoredModeChange(checked); if (checked) onCodeModeChange(false); }}
+                                />
+                            </div>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </TooltipWrapper>
         </div>
 
         <div className="flex items-center gap-2">
@@ -149,7 +146,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                      <Button
                         type="submit"
                         size="icon"
-                        className="w-9 h-9 rounded-full bg-primary text-primary-foreground active:bg-primary/90 flex-shrink-0"
+                        className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
                         disabled={isGenerating}
                         aria-label="Send message"
                         onMouseDown={handleSendLongPressStart}
@@ -165,7 +162,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                     <Button
                         type="button"
                         size="icon"
-                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border active:bg-background ${isListening ? 'listening-pulse' : ''}`}
+                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border hover:bg-background ${isListening ? 'listening-pulse' : ''}`}
                         onClick={handleListen}
                         disabled={isGenerating}
                         aria-label="Use microphone"
@@ -178,7 +175,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
     </div>
 );
 
-const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, aiMode, setAiMode, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => {
+const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, setAiMode, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
@@ -215,16 +212,6 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
     const handleTakePhoto = () => photoInputRef.current?.click();
     const handleFileUpload = () => fileInputRef.current?.click();
     
-    const getBadgeContent = (mode: AIMode) => {
-        switch (mode) {
-            case 'deep-research':
-                return <><Telescope className="mr-2"/> Deep Research Mode</>;
-            case 'search':
-                return <><Search className="mr-2"/> Search Mode</>;
-            default:
-                return null;
-        }
-    }
     
     return (
         <div className="relative w-full max-w-3xl mx-auto">
@@ -232,13 +219,6 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            onSubmit={handleFormSubmit}
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
-               {aiMode && (aiMode === 'deep-research' || aiMode === 'search') && (
-                <div className="flex items-center justify-between p-1">
-                    <Badge variant="secondary" className="capitalize">
-                         {getBadgeContent(aiMode)}
-                    </Badge>
-                </div>
-               )}
                 {attachedFile && (
                     <div className="relative mb-2 p-2 bg-muted/50 rounded-lg max-w-fit">
                         <FilePreview file={attachedFile} />
@@ -246,7 +226,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-background active:bg-muted"
+                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-background hover:bg-muted"
                             onClick={() => setAttachedFile(null)}
                             aria-label="Remove attached file"
                         >
@@ -268,7 +248,6 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                 <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*,application/pdf" />
                 <input type="file" accept="image/*" capture="environment" ref={photoInputRef} onChange={handleFileChange} className="hidden" />
                <InputActions 
-                aiMode={aiMode}
                 setAiMode={setAiMode}
                 speakMode={speakMode}
                 onSpeakModeChange={onSpeakModeChange}

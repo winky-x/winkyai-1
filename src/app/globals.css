@@ -128,8 +128,11 @@
 
     /* Custom Tooltip Styling */
     .tooltip-custom {
-      @apply bg-black/80 text-white text-xs px-3 py-1.5 rounded-md shadow-lg backdrop-blur-sm;
-      animation: fade-in-up 0.3s ease-in-out forwards;
+      @apply bg-black/80 text-white text-xs px-2 py-1 rounded-md shadow-lg backdrop-blur-sm;
+      animation: fade-in-up 0.3s ease-out forwards;
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
     }
 
     @keyframes fade-in-up {
