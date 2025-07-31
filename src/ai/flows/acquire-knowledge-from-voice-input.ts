@@ -1,7 +1,7 @@
 
 'use server';
 /**
- * @fileOverview A flow to acquire knowledge from voice input using Google Programmable Search API.
+ * @fileOverview A flow to acquire knowledge from voice input using Google Programmable Search API and a web scraper.
  *
  * - acquireKnowledge - A function that handles the knowledge acquisition process.
  * - AcquireKnowledgeInput - The input type for the acquireKnowledge function.
@@ -10,6 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import * as cheerio from 'cheerio';
 
 const AcquireKnowledgeInputSchema = z.object({
   voiceInput: z.string().describe('The transcribed text from voice input.'),
@@ -25,13 +26,39 @@ export async function acquireKnowledgeFromVoiceInput(input: AcquireKnowledgeInpu
   return acquireKnowledgeFlow(input);
 }
 
+// Helper function to scrape content from a URL
+async function scrapeUrl(url: string): Promise<string> {
+    try {
+        const response = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36' } });
+        if (!response.ok) {
+            return `Failed to fetch URL: ${response.statusText}`;
+        }
+        const html = await response.text();
+        const $ = cheerio.load(html);
+        
+        // Remove script, style, nav, footer, and other non-essential tags
+        $('script, style, nav, footer, header, aside, .noprint').remove();
+        
+        // Extract text from the body
+        const mainText = $('body').text();
+        
+        // Clean up the text: remove extra whitespace and newlines
+        return mainText.replace(/\s\s+/g, ' ').trim();
+
+    } catch (error: any) {
+        console.error(`Error scraping ${url}:`, error);
+        return `Could not scrape content from ${url}. Error: ${error.message}`;
+    }
+}
+
+
 export const googleSearchTool = ai.defineTool({
   name: 'googleSearch',
-  description: 'This tool uses Google to find real-time information from the web based on a query. Use it for "search" or "deep research" requests. It can also scrape website content.',
+  description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
   inputSchema: z.object({
     query: z.string().describe('The search query to use for finding information.'),
   }),
-  outputSchema: z.string().describe("A JSON string of search results, including title, link, snippet, and full page content for each result."),
+  outputSchema: z.string().describe("A JSON string of search results. Each result includes title, link, snippet, and the full scraped content of the webpage."),
 }, async (input) => {
     const googleApiKey = process.env.GOOGLE_SEARCH_API_KEY;
     const searchEngineId = process.env.SEARCH_ENGINE_ID;
@@ -56,11 +83,20 @@ export const googleSearchTool = ai.defineTool({
             return JSON.stringify({ error: "No results found from Google Search." });
         }
 
-        return JSON.stringify(items.map((item: any) => ({
-            title: item.title,
-            link: item.link,
-            snippet: item.snippet
-        })));
+        // Scrape the top 3 results
+        const scrapingPromises = items.slice(0, 3).map(async (item: any) => {
+            const content = await scrapeUrl(item.link);
+            return {
+                title: item.title,
+                link: item.link,
+                snippet: item.snippet,
+                content: content // Add scraped content
+            };
+        });
+
+        const resultsWithContent = await Promise.all(scrapingPromises);
+        
+        return JSON.stringify(resultsWithContent);
 
     } catch (error) {
         console.error("Failed to fetch from Google Search API:", error);
@@ -77,7 +113,7 @@ const knowledgePrompt = ai.definePrompt({
 
 Your Mission:
 1.  **Deconstruct the Query**: Understand the user's true intent. What mystery are they trying to solve?
-2.  **Conduct Deep Research**: Use the \`googleSearch\` tool to gather intel.
+2.  **Conduct Deep Research**: Use the \`googleSearch\` tool to gather intel. **Prioritize the 'content' field from the search results**, as it contains the full text of the web pages. Use snippets only as a fallback.
 3.  **Synthesize, Don't Summarize**: Weave the information from multiple sources into a compelling story. Use facts, theories, and even informed speculation.
 4.  **Masterful Formatting**: Structure your response with a hook, followed by sections for facts, theories, and insights. Use Markdown extensively and creatively:
     *   \`###\` for headings.
@@ -94,7 +130,7 @@ Your Mission:
 ---
 
 ### 🧊 The Known Facts
-[Present the verifiable, agreed-upon facts from your research. Use bullet points for clarity.]
+[Present the verifiable, agreed-upon facts from your research. Use bullet points for clarity. Base this heavily on the scraped 'content' from your tool.]
 
 ---
 
