@@ -6,7 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, X, Wrench, Code2, ShieldOff } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ChatSession, AIMode } from "@/lib/types";
@@ -53,7 +53,7 @@ const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, head
     </div>
 );
 
-const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto }: any) => (
+const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
              <DropdownMenu>
@@ -76,18 +76,19 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => setAiMode("deep-research")}>
+                        <DropdownMenuItem onClick={() => setAiMode("deep-research")} disabled={isCodeMode || isUncensoredMode}>
                             <Telescope className="mr-2 h-4 w-4" /> Deep Research
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setAiMode("search")}>
+                        <DropdownMenuItem onClick={() => setAiMode("search")} disabled={isCodeMode || isUncensoredMode}>
                             <Search className="mr-2 h-4 w-4" /> Search
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setAiMode("code")}>
-                            <Code2 className="mr-2 h-4 w-4" /> Code
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setAiMode("uncensored")}>
-                            <ShieldOff className="mr-2 h-4 w-4" /> Uncensored
-                        </DropdownMenuItem>
+                         <DropdownMenuSeparator />
+                        <DropdownMenuCheckboxItem checked={isCodeMode} onCheckedChange={(checked) => { onCodeModeChange(checked); if (checked) onUncensoredModeChange(false); }}>
+                            <Code2 className="mr-2 h-4 w-4" /> Code Mode
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem checked={isUncensoredMode} onCheckedChange={(checked) => { onUncensoredModeChange(checked); if (checked) onCodeModeChange(false); }}>
+                            <ShieldOff className="mr-2 h-4 w-4" /> Uncensored Mode
+                        </DropdownMenuCheckboxItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
@@ -146,7 +147,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
     </div>
 );
 
-const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, aiMode, setAiMode }: any) => {
+const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, aiMode, setAiMode, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
@@ -198,6 +199,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
         }
     }
     
+    const activeBadgeMode = isCodeMode ? 'code' : isUncensoredMode ? 'uncensored' : aiMode;
 
     return (
         <div className="relative w-full max-w-3xl mx-auto">
@@ -205,17 +207,21 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            onSubmit={handleFormSubmit}
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
-               {aiMode && (
+               {activeBadgeMode && (
                 <div className="flex items-center justify-between p-1">
                     <Badge variant="secondary" className="capitalize">
-                         {getBadgeContent(aiMode)}
+                         {getBadgeContent(activeBadgeMode)}
                     </Badge>
-                    <Button
+                     <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         className="w-6 h-6 rounded-full"
-                        onClick={() => setAiMode(null)}
+                        onClick={() => {
+                            if (isCodeMode) onCodeModeChange(false);
+                            if (isUncensoredMode) onUncensoredModeChange(false);
+                            if (aiMode) setAiMode(null);
+                        }}
                     >
                         <X className="w-4 h-4"/>
                     </Button>
@@ -261,6 +267,10 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                 isListening={isListening}
                 handleFileUpload={handleFileUpload}
                 handleTakePhoto={handleTakePhoto}
+                isCodeMode={isCodeMode}
+                onCodeModeChange={onCodeModeChange}
+                isUncensoredMode={isUncensoredMode}
+                onUncensoredModeChange={onUncensoredModeChange}
                />
            </form>
        </div>
@@ -277,9 +287,27 @@ type ChatViewProps = {
     onNewChat: () => void;
     onToggleSidebar: () => void;
     isSidebarOpen: boolean;
+    isCodeMode: boolean;
+    onCodeModeChange: (value: boolean) => void;
+    isUncensoredMode: boolean;
+    onUncensoredModeChange: (value: boolean) => void;
 }
 
-export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChange, onMessageSubmit, onSpeak, onNewChat, onToggleSidebar, isSidebarOpen }: ChatViewProps) {
+export function ChatView({ 
+    activeChat, 
+    isGenerating, 
+    speakMode, 
+    onSpeakModeChange, 
+    onMessageSubmit, 
+    onSpeak, 
+    onNewChat, 
+    onToggleSidebar, 
+    isSidebarOpen,
+    isCodeMode,
+    onCodeModeChange,
+    isUncensoredMode,
+    onUncensoredModeChange
+}: ChatViewProps) {
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const { toast } = useToast();
@@ -304,6 +332,7 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     setInput("");
     setAttachedFile(null);
     await onMessageSubmit({ userInput, aiMode, file: attachedFile });
+    setAiMode(null); // Reset temporary mode after submission
   }, [onMessageSubmit, attachedFile, aiMode]);
 
   const handleRegenerate = useCallback(() => {
@@ -420,6 +449,10 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
     onSpeakModeChange,
     aiMode,
     setAiMode,
+    isCodeMode,
+    onCodeModeChange,
+    isUncensoredMode,
+    onUncensoredModeChange,
   };
   
 

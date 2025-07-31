@@ -26,6 +26,10 @@ export default function Home() {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [userName, setUserName] = useState("User");
 
+  // New state for toggle modes
+  const [isCodeMode, setIsCodeMode] = useState(false);
+  const [isUncensoredMode, setIsUncensoredMode] = useState(false);
+
   useEffect(() => {
     setAudio(new Audio());
   }, []);
@@ -83,13 +87,18 @@ export default function Home() {
         }
     }
     
+    let finalAiMode = aiMode;
+    if (isCodeMode) finalAiMode = 'code';
+    if (isUncensoredMode) finalAiMode = 'uncensored';
+
+
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: "user",
       content: contentForDisplay,
       contentForAI: contentForAI,
       file: fileForMessage,
-      aiMode: aiMode || undefined,
+      aiMode: finalAiMode || undefined,
     };
 
     let currentChatId = activeChatId;
@@ -122,9 +131,9 @@ export default function Home() {
 
       const response = await generateSmartResponse({
           voiceTranscription: contentForAI,
-          ultraMode: aiMode === 'deep-research',
+          ultraMode: finalAiMode === 'deep-research',
           chatHistory: chatHistoryForApi,
-          aiMode: aiMode || null,
+          aiMode: finalAiMode,
       });
       const responseContent = response.smartResponse;
       
@@ -163,7 +172,7 @@ export default function Home() {
     } finally {
       setIsGenerating(false);
     }
-  }, [activeChatId, chats, speak, speakMode, toast]);
+  }, [activeChatId, chats, speak, speakMode, toast, isCodeMode, isUncensoredMode]);
 
   // Load chats from localStorage on initial render
   useEffect(() => {
@@ -196,6 +205,8 @@ export default function Home() {
 
   const createNewChat = () => {
     setActiveChatId(null);
+    setIsCodeMode(false);
+    setIsUncensoredMode(false);
   }
 
   const activeChat = chats.find(chat => chat.id === activeChatId);
@@ -243,6 +254,10 @@ export default function Home() {
         onNewChat={createNewChat}
         onToggleSidebar={() => setMobileSidebarOpen(true)}
         isSidebarOpen={isSidebarOpen}
+        isCodeMode={isCodeMode}
+        onCodeModeChange={setIsCodeMode}
+        isUncensoredMode={isUncensoredMode}
+        onUncensoredModeChange={setIsUncensoredMode}
       />
     </main>
   );
