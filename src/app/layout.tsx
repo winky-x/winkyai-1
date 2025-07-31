@@ -1,3 +1,4 @@
+
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
@@ -5,21 +6,6 @@ import { Toaster } from "@/components/ui/toaster"
 export const metadata: Metadata = {
   title: 'WinkyAI',
   description: 'Your personal voice alchemist for smart, contextual, and humorous conversations.',
-};
-
-const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
-  const script = `
-    (function() {
-      const theme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      document.documentElement.classList.add(theme);
-    })();
-  `;
-  return (
-    <>
-      <script dangerouslySetInnerHTML={{ __html: script }} />
-      {children}
-    </>
-  );
 };
 
 export default function RootLayout({
@@ -31,12 +17,11 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
        <head>
         <link rel="icon" href="/wink.png" type="image/png" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
       </head>
       <body className="font-sans antialiased">
-        <ThemeProvider>
-          {children}
-          <Toaster />
-        </ThemeProvider>
+        {children}
+        <Toaster />
       </body>
     </html>
   );

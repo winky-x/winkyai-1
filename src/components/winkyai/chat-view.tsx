@@ -14,6 +14,7 @@ import Image from "next/image";
 import { FilePreview } from "./file-preview";
 import { Badge } from "../ui/badge";
 import useVisualViewportResize from "@/hooks/use-visual-viewport-resize";
+import { TooltipWrapper } from "./tooltip-wrapper";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -42,11 +43,13 @@ const welcomeHeadings = [
 
 const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, heading: string }) => (
     <div className="flex flex-col items-center justify-center h-full text-center p-4">
-        <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-8">
-            {heading}
-        </h1>
-        <div className="w-full max-w-3xl">
-            {children}
+        <div className="flex flex-col items-center justify-center gap-8">
+            <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200">
+                {heading}
+            </h1>
+            <div className="w-full max-w-3xl">
+                {children}
+            </div>
         </div>
     </div>
 );
@@ -54,112 +57,122 @@ const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, head
 const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
-             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
-                         <Paperclip className="w-5 h-5" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="mb-2">
-                    <DropdownMenuItem onClick={handleTakePhoto}><Camera className="mr-2 h-4 w-4"/> Take Photo</DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleFileUpload}><File className="mr-2 h-4 w-4"/> Upload File</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-
-            <div className="flex items-center gap-1">
-                <DropdownMenu>
+             <TooltipWrapper text="Attach File">
+                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                         <Button type="button" variant="ghost" className="text-sm font-normal gap-2 px-3">
-                            <Wrench className="w-4 h-4" /> Tools
+                        <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
+                             <Paperclip className="w-5 h-5" />
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => setAiMode("deep-research")} disabled={isCodeMode || isUncensoredMode}>
-                            <Telescope className="mr-2 h-4 w-4" /> Deep Research
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setAiMode("search")} disabled={isCodeMode || isUncensoredMode}>
-                            <Search className="mr-2 h-4 w-4" /> Search
-                        </DropdownMenuItem>
-                         <DropdownMenuSeparator />
-                         <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                            <div className="flex items-center justify-between w-full">
-                                <Label htmlFor="code-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
-                                    <Code2 className="w-4 h-4" />
-                                    Code Mode
-                                </Label>
-                                <Switch
-                                    id="code-mode-switch"
-                                    checked={isCodeMode}
-                                    onCheckedChange={(checked) => { onCodeModeChange(checked); if (checked) onUncensoredModeChange(false); }}
-                                />
-                            </div>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                             <div className="flex items-center justify-between w-full">
-                                <Label htmlFor="uncensored-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
-                                     <ShieldOff className="w-4 h-4" />
-                                     Uncensored Mode
-                                </Label>
-                                <Switch
-                                    id="uncensored-mode-switch"
-                                    checked={isUncensoredMode}
-                                    onCheckedChange={(checked) => { onUncensoredModeChange(checked); if (checked) onCodeModeChange(false); }}
-                                />
-                            </div>
-                        </DropdownMenuItem>
+                    <DropdownMenuContent align="start" className="mb-2">
+                        <DropdownMenuItem onClick={handleTakePhoto}><Camera className="mr-2 h-4 w-4"/> Take Photo</DropdownMenuItem>
+                        <DropdownMenuItem onClick={handleFileUpload}><File className="mr-2 h-4 w-4"/> Upload File</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
+             </TooltipWrapper>
+
+            <div className="flex items-center gap-1">
+                <TooltipWrapper text="Tools & Modes">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                             <Button type="button" variant="ghost" className="text-sm font-normal gap-2 px-3">
+                                <Wrench className="w-4 h-4" /> Tools
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                            <DropdownMenuItem onClick={() => setAiMode("deep-research")} disabled={isCodeMode || isUncensoredMode}>
+                                <Telescope className="mr-2 h-4 w-4" /> Deep Research
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setAiMode("search")} disabled={isCodeMode || isUncensoredMode}>
+                                <Search className="mr-2 h-4 w-4" /> Search
+                            </DropdownMenuItem>
+                             <DropdownMenuSeparator />
+                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                <div className="flex items-center justify-between w-full">
+                                    <Label htmlFor="code-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
+                                        <Code2 className="w-4 h-4" />
+                                        Code Mode
+                                    </Label>
+                                    <Switch
+                                        id="code-mode-switch"
+                                        checked={isCodeMode}
+                                        onCheckedChange={(checked) => { onCodeModeChange(checked); if (checked) onUncensoredModeChange(false); }}
+                                    />
+                                </div>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                 <div className="flex items-center justify-between w-full">
+                                    <Label htmlFor="uncensored-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
+                                         <ShieldOff className="w-4 h-4" />
+                                         Uncensored Mode
+                                    </Label>
+                                    <Switch
+                                        id="uncensored-mode-switch"
+                                        checked={isUncensoredMode}
+                                        onCheckedChange={(checked) => { onUncensoredModeChange(checked); if (checked) onCodeModeChange(false); }}
+                                    />
+                                </div>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </TooltipWrapper>
             </div>
         </div>
 
         <div className="flex items-center gap-2">
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
-                       <Mic className="h-5 w-5" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="mb-2 w-64 p-4">
-                    <div className="flex items-center justify-between">
-                        <Label htmlFor="speak-mode" className="font-medium">
-                            Speak Mode
-                        </Label>
-                        <Switch
-                            id="speak-mode"
-                            checked={speakMode}
-                            onCheckedChange={onSpeakModeChange}
-                            aria-label="Toggle automatic voice replies"
-                        />
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-2">Replies will be spoken aloud automatically.</p>
-                </DropdownMenuContent>
-            </DropdownMenu>
+           <TooltipWrapper text="Voice Settings">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" size="icon" variant="ghost" className={`w-9 h-9 rounded-full flex-shrink-0 ${speakMode ? 'bg-muted' : ''}`} aria-label="Toggle voice mode">
+                           <Mic className="h-5 w-5" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="mb-2 w-64 p-4">
+                        <div className="flex items-center justify-between">
+                            <Label htmlFor="speak-mode" className="font-medium">
+                                Speak Mode
+                            </Label>
+                            <Switch
+                                id="speak-mode"
+                                checked={speakMode}
+                                onCheckedChange={onSpeakModeChange}
+                                aria-label="Toggle automatic voice replies"
+                            />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2">Replies will be spoken aloud automatically.</p>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+           </TooltipWrapper>
 
             {hasContent ? (
-                 <Button
-                    type="submit"
-                    size="icon"
-                    className="w-9 h-9 rounded-full bg-primary text-primary-foreground active:bg-primary/90 flex-shrink-0"
-                    disabled={isGenerating}
-                    aria-label="Send message"
-                    onMouseDown={handleSendLongPressStart}
-                    onMouseUp={handleSendLongPressEnd}
-                    onTouchStart={handleSendLongPressStart}
-                    onTouchEnd={handleSendLongPressEnd}
-                >
-                    <ArrowUp className="h-4 w-4" />
-                </Button>
+                <TooltipWrapper text="Send Message">
+                     <Button
+                        type="submit"
+                        size="icon"
+                        className="w-9 h-9 rounded-full bg-primary text-primary-foreground active:bg-primary/90 flex-shrink-0"
+                        disabled={isGenerating}
+                        aria-label="Send message"
+                        onMouseDown={handleSendLongPressStart}
+                        onMouseUp={handleSendLongPressEnd}
+                        onTouchStart={handleSendLongPressStart}
+                        onTouchEnd={handleSendLongPressEnd}
+                    >
+                        <ArrowUp className="h-4 w-4" />
+                    </Button>
+                </TooltipWrapper>
             ) : (
-                <Button
-                    type="button"
-                    size="icon"
-                    className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border active:bg-background ${isListening ? 'listening-pulse' : ''}`}
-                    onClick={handleListen}
-                    disabled={isGenerating}
-                    aria-label="Use microphone"
-                >
-                    <Image src="/voice-btn-icon.png" alt="Use microphone" width={28} height={28} />
-                </Button>
+                <TooltipWrapper text="Start Voice Input">
+                    <Button
+                        type="button"
+                        size="icon"
+                        className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border active:bg-background ${isListening ? 'listening-pulse' : ''}`}
+                        onClick={handleListen}
+                        disabled={isGenerating}
+                        aria-label="Use microphone"
+                    >
+                        <Image src="/voice-btn-icon.png" alt="Use microphone" width={28} height={28} />
+                    </Button>
+                </TooltipWrapper>
             )}
         </div>
     </div>
@@ -485,7 +498,7 @@ export function ChatView({
   return (
     <div 
       className="flex flex-col flex-1 bg-background"
-      style={{ height: viewportHeight ? `${viewportHeight}px` : '100%' }}
+      style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
     >
         <header className="p-2 flex items-center justify-between border-b flex-shrink-0">
              <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden">

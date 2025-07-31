@@ -35,8 +35,13 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    // On initial load, always close the sidebar for a clean start.
-    setSidebarOpen(false);
+    // On initial load, always close the sidebar for a clean start on desktop.
+    // This will be overridden by media queries for mobile.
+    if (typeof window !== 'undefined' && window.innerWidth > 768) {
+      setSidebarOpen(true);
+    } else {
+      setSidebarOpen(false);
+    }
   }, []);
 
   const speak = useCallback(async (text: string) => {
@@ -212,7 +217,7 @@ export default function Home() {
   const activeChat = chats.find(chat => chat.id === activeChatId);
 
   return (
-    <main className="flex w-full bg-background overflow-x-hidden h-screen">
+    <main className="flex w-full bg-background overflow-x-hidden h-[100dvh]">
       <div className="hidden md:flex">
          <Sidebar
           isSidebarOpen={isSidebarOpen}
