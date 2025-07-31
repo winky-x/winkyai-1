@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, X, Wrench } from "lucide-react";
+import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, X, Wrench, Code2, ShieldOff } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -81,6 +81,12 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => setAiMode("search")}>
                             <Search className="mr-2 h-4 w-4" /> Search
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setAiMode("code")}>
+                            <Code2 className="mr-2 h-4 w-4" /> Code
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setAiMode("uncensored")}>
+                            <ShieldOff className="mr-2 h-4 w-4" /> Uncensored
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -177,6 +183,21 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
     const handleTakePhoto = () => photoInputRef.current?.click();
     const handleFileUpload = () => fileInputRef.current?.click();
     
+    const getBadgeContent = (mode: AIMode) => {
+        switch (mode) {
+            case 'deep-research':
+                return <><Telescope className="mr-2"/> Deep Research Mode</>;
+            case 'search':
+                return <><Search className="mr-2"/> Search Mode</>;
+            case 'code':
+                return <><Code2 className="mr-2"/> Code Mode</>;
+            case 'uncensored':
+                return <><ShieldOff className="mr-2"/> Uncensored Mode</>;
+            default:
+                return null;
+        }
+    }
+    
 
     return (
         <div className="relative w-full max-w-3xl mx-auto">
@@ -187,8 +208,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                {aiMode && (
                 <div className="flex items-center justify-between p-1">
                     <Badge variant="secondary" className="capitalize">
-                        {aiMode === "deep-research" ? <Telescope className="mr-2"/> : <Search className="mr-2"/>}
-                        {aiMode.replace('-', ' ')} Mode
+                         {getBadgeContent(aiMode)}
                     </Badge>
                     <Button
                         type="button"
