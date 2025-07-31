@@ -41,13 +41,13 @@ const welcomeHeadings = [
   ];
 
 const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, heading: string }) => (
-    <div className="flex flex-col items-center justify-center h-full text-center px-4">
-        <div className="mb-4">
+    <div className="flex flex-col items-center justify-center h-full text-center p-4">
+        <div className="flex-1 flex flex-col justify-center items-center">
+            <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-8">
+                {heading}
+            </h1>
         </div>
-        <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
-            {heading}
-        </h1>
-        <div className="w-full max-w-3xl mt-auto">
+        <div className="w-full max-w-3xl">
             {children}
         </div>
     </div>
@@ -358,8 +358,8 @@ export function ChatView({
     await onMessageSubmit({ userInput, aiMode: finalAiMode, file: attachedFile });
     
     // Reset temporary modes, but not toggled modes
-    if (aiMode && !isCodeMode && !isUncensoredMode) {
-      setAiMode(null);
+    if (aiMode === 'search' || aiMode === 'deep-research') {
+        setAiMode(null);
     }
   }, [onMessageSubmit, attachedFile, aiMode, isCodeMode, isUncensoredMode]);
 
@@ -504,9 +504,7 @@ export function ChatView({
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
           {!activeChat ? (
             <ChatEmptyState heading={welcomeHeading}>
-                <div className="pb-4">
-                    <ChatInput {...chatInputProps} />
-                </div>
+                <ChatInput {...chatInputProps} />
             </ChatEmptyState>
           ) : (
             <div className="max-w-none">
