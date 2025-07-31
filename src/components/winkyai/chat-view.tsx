@@ -41,15 +41,12 @@ const welcomeHeadings = [
     "Let the brainstorming begin!"
   ];
 
-const ChatEmptyState = ({ children, heading }: { children: React.ReactNode, heading: string }) => (
+const ChatEmptyState = ({ heading }: { heading: string }) => (
     <div className="flex flex-col items-center justify-center h-full text-center p-4">
         <div className="flex flex-col items-center justify-center gap-8">
             <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200">
                 {heading}
             </h1>
-            <div className="w-full max-w-3xl">
-                {children}
-            </div>
         </div>
     </div>
 );
@@ -496,9 +493,7 @@ export function ChatView({
 
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
           {!activeChat ? (
-            <ChatEmptyState heading={welcomeHeading}>
-                <ChatInput {...chatInputProps} />
-            </ChatEmptyState>
+            <ChatEmptyState heading={welcomeHeading} />
           ) : (
             <div className="max-w-none">
             {activeChat.messages.map((message) => (
@@ -524,13 +519,9 @@ export function ChatView({
           )}
         </main>
         
-         {activeChat && (
-            <div className="px-4 pb-4 md:pb-6 flex-shrink-0 bg-gradient-to-t from-background via-background/80 to-transparent">
-                <ChatInput {...chatInputProps} />
-            </div>
-         )}
+        <div className="px-4 pb-4 md:pb-6 flex-shrink-0 bg-gradient-to-t from-background via-background/80 to-transparent">
+            <ChatInput {...chatInputProps} />
+        </div>
       </div>
   );
 }
-
-    
