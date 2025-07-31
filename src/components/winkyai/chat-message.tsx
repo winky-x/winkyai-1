@@ -2,11 +2,13 @@
 import { cn } from "@/lib/utils";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "../ui/button";
-import { Copy, RefreshCw, Speaker } from "lucide-react";
+import { Copy, RefreshCw, Speaker, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Message } from "@/lib/types";
 import { FilePreview } from "./file-preview";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
@@ -31,13 +33,55 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
   const isUser = role === 'user';
   const { toast } = useToast();
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(content).then(() => {
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text).then(() => {
         toast({ title: "Copied to clipboard!" });
     }).catch(err => {
         toast({ variant: "destructive", title: "Failed to copy", description: "Could not copy text to clipboard." });
     });
   }
+  
+  const CodeBlock = ({ node, inline, className, children, ...props }: any) => {
+    const match = /language-(\w+)/.exec(className || '');
+    const codeString = String(children).replace(/\n$/, '');
+
+    const handleCodeCopy = () => {
+        handleCopy(codeString);
+    }
+    
+    const handlePreview = () => {
+        toast({ title: "Preview not available", description: "This feature is coming soon!" });
+    }
+
+    return !inline ? (
+      <div className="my-4 rounded-md bg-muted dark:bg-black/80 border dark:border-zinc-700">
+        <div className="flex items-center justify-end px-3 py-1.5 border-b dark:border-zinc-700">
+            <div className="flex items-center gap-1">
+                <Button variant="ghost" size="icon" className="w-7 h-7" onClick={handlePreview}>
+                    <Eye className="w-4 h-4 text-muted-foreground" />
+                </Button>
+                <Button variant="ghost" size="icon" className="w-7 h-7" onClick={handleCodeCopy}>
+                    <Copy className="w-4 h-4 text-muted-foreground" />
+                </Button>
+            </div>
+        </div>
+        <SyntaxHighlighter
+          style={vscDarkPlus}
+          language={match ? match[1] : 'text'}
+          PreTag="div"
+          {...props}
+          customStyle={{ margin: 0, padding: '1rem', background: 'transparent' }}
+        >
+          {codeString}
+        </SyntaxHighlighter>
+      </div>
+    ) : (
+      <code className="bg-muted/50 dark:bg-zinc-700/50 px-1.5 py-0.5 rounded-sm font-mono text-sm" {...props}>
+        {children}
+      </code>
+    );
+  };
+
 
   return (
     <div
@@ -69,15 +113,7 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                                 tr: ({node, ...props}) => <TableRow {...props} />,
                                 th: ({node, ...props}) => <TableHead {...props} />,
                                 td: ({node, ...props}) => <TableCell {...props} />,
-                                code: ({node, inline, className, children, ...props}) => {
-                                return !inline ? (
-                                    <div className="my-4 rounded-md bg-black/80 text-white border">
-                                    <pre className="p-3 overflow-x-auto"><code className={className} {...props}>{children}</code></pre>
-                                    </div>
-                                ) : (
-                                    <code className="bg-muted/50 px-1.5 py-0.5 rounded-sm font-mono text-sm" {...props}>{children}</code>
-                                )
-                                }
+                                code: CodeBlock,
                             }}
                         >
                             {content}
@@ -85,7 +121,7 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                     </div>
                 )}
                  {!isUser && content && (
-                    <MessageActionBar onCopy={handleCopy} onRegenerate={onRegenerate} onSpeak={onSpeak} />
+                    <MessageActionBar onCopy={() => handleCopy(content)} onRegenerate={onRegenerate} onSpeak={onSpeak} />
                 )}
             </div>
         </div>
