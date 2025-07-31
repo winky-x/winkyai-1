@@ -48,11 +48,11 @@ const getOpenRouterKeys = (): string[] => {
 
 // Model definitions
 const MODELS = {
-    research: ["tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "mistralai/mistral-7b-instruct:free"],
-    code: ["deepseek/deepseek-coder-6.7b-instruct:free", "meta-llama/codellama-70b-instruct:free", "qwen/qwen-2-72b-instruct:free"],
-    vision: ["google/gemini-pro-vision"], // Sticking to Gemini for vision for now
+    research: ["openrouter/horizon-alpha", "tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "mistralai/mistral-7b-instruct:free"],
+    code: ["qwen/qwen3-coder:free"],
+    vision: ["qwen/qwen2.5-vl-32b-instruct:free"], 
     uncensored: ["cognitivecomputations/dolphin-mistral-24b-venice-edition:free", "uncensored/dolphin-mixtral-8x7b:free", "gryphe/mythomax-l2-13b:free"],
-    default: ["tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free"],
+    default: ["openrouter/horizon-alpha", "openrouter/cinematika-7b:free", "tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free"],
 };
 
 // Task detection logic
@@ -63,6 +63,7 @@ const getBestModelForTask = (query: string, aiMode: AIMode | null): string[] => 
             case 'code': return MODELS.code;
             case 'uncensored': return MODELS.uncensored;
             case 'search': return MODELS.research; // Search can use research models
+            case 'vision': return MODELS.vision;
             default: return MODELS.default;
         }
     }
@@ -122,6 +123,7 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
         }
     }
     
+    // If loop finishes without returning, all models failed. Fallback to Gemini.
     console.error("All OpenRouter models failed. Falling back to Gemini.", lastError);
     return callGemini(messages, tools);
 }
