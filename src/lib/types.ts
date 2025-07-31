@@ -1,5 +1,6 @@
 
-export type AIMode = 'deep-research' | 'search';
+
+export type AIMode = 'deep-research' | 'search' | 'code' | 'uncensored' | 'vision';
 
 export type Message = {
   id: string;
