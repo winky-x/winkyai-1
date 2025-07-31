@@ -5,7 +5,7 @@ export function ThemeLogo() {
   return (
     <>
       <Image
-        src="/logo-dark.png"
+        src="/logo-black.png"
         alt="WinkyAI Logo"
         width={24}
         height={24}
