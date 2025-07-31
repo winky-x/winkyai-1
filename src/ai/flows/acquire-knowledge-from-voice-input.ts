@@ -83,8 +83,8 @@ export const googleSearchTool = ai.defineTool({
             return JSON.stringify({ error: "No results found from Google Search." });
         }
 
-        // Scrape the top 3 results
-        const scrapingPromises = items.slice(0, 3).map(async (item: any) => {
+        // Scrape the top 7 results
+        const scrapingPromises = items.map(async (item: any) => {
             const content = await scrapeUrl(item.link);
             return {
                 title: item.title,
