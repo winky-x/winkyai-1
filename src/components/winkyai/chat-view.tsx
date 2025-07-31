@@ -60,7 +60,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
              <TooltipWrapper text="Attach File">
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0">
+                        <Button type="button" size="icon" variant="ghost" className="w-9 h-9 rounded-full flex-shrink-0" aria-label="Attach file">
                              <Paperclip className="w-5 h-5" />
                         </Button>
                     </DropdownMenuTrigger>
@@ -75,7 +75,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                 <TooltipWrapper text="Tools & Modes">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                             <Button type="button" variant="ghost" className="text-sm font-normal gap-2 px-3">
+                             <Button type="button" variant="ghost" className="text-sm font-normal gap-2 px-3" aria-label="Open tools and modes">
                                 <Wrench className="w-4 h-4" /> Tools
                             </Button>
                         </DropdownMenuTrigger>
@@ -221,37 +221,22 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                 return <><Telescope className="mr-2"/> Deep Research Mode</>;
             case 'search':
                 return <><Search className="mr-2"/> Search Mode</>;
-            case 'code':
-                return <><Code2 className="mr-2"/> Code Mode</>;
-            case 'uncensored':
-                return <><ShieldOff className="mr-2"/> Uncensored Mode</>;
             default:
                 return null;
         }
     }
     
-    const activeBadgeMode = isCodeMode ? 'code' : isUncensoredMode ? 'uncensored' : aiMode;
-
     return (
         <div className="relative w-full max-w-3xl mx-auto">
            <form
            onSubmit={handleFormSubmit}
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
-               {activeBadgeMode && (aiMode === 'deep-research' || aiMode === 'search') && (
+               {aiMode && (aiMode === 'deep-research' || aiMode === 'search') && (
                 <div className="flex items-center justify-between p-1">
                     <Badge variant="secondary" className="capitalize">
-                         {getBadgeContent(activeBadgeMode)}
+                         {getBadgeContent(aiMode)}
                     </Badge>
-                     <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="w-6 h-6 rounded-full"
-                        onClick={() => setAiMode(null)}
-                    >
-                        <X className="w-4 h-4"/>
-                    </Button>
                 </div>
                )}
                 {attachedFile && (
@@ -263,6 +248,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                             size="icon"
                             className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-background active:bg-muted"
                             onClick={() => setAttachedFile(null)}
+                            aria-label="Remove attached file"
                         >
                             <X className="w-4 h-4"/>
                         </Button>
@@ -497,7 +483,7 @@ export function ChatView({
       style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
     >
         <header className="p-2 flex items-center justify-between border-b flex-shrink-0">
-             <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden">
+             <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden" aria-label="Toggle sidebar">
                 <Menu />
             </Button>
             <div className="flex-1 text-center">
@@ -510,16 +496,9 @@ export function ChatView({
 
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
           {!activeChat ? (
-             <div className="flex flex-col items-center justify-center h-full text-center p-4">
-                <div className="flex flex-col items-center justify-center gap-8">
-                    <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200">
-                        {welcomeHeading}
-                    </h1>
-                    <div className="w-full max-w-3xl">
-                        <ChatInput {...chatInputProps} />
-                    </div>
-                </div>
-            </div>
+            <ChatEmptyState heading={welcomeHeading}>
+                <ChatInput {...chatInputProps} />
+            </ChatEmptyState>
           ) : (
             <div className="max-w-none">
             {activeChat.messages.map((message) => (
