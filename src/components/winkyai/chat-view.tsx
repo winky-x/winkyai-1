@@ -155,7 +155,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                 <Button
                     type="button"
                     size="icon"
-                    className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border active:bg-background`}
+                    className={`w-9 h-9 rounded-full flex-shrink-0 bg-background text-foreground border active:bg-background ${isListening ? 'listening-pulse' : ''}`}
                     onClick={handleListen}
                     disabled={isGenerating}
                     aria-label="Use microphone"

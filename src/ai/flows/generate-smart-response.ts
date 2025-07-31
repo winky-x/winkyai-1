@@ -259,7 +259,3 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
 
   return generateSmartResponseFlow({ ...input, chatHistory: historyWithSystemPrompt });
 }
-
-    
-
-    
