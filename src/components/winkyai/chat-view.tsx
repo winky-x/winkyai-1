@@ -6,7 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, X, Wrench, Code2, ShieldOff } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ChatSession, AIMode } from "@/lib/types";
@@ -83,12 +83,32 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                             <Search className="mr-2 h-4 w-4" /> Search
                         </DropdownMenuItem>
                          <DropdownMenuSeparator />
-                        <DropdownMenuCheckboxItem checked={isCodeMode} onCheckedChange={(checked) => { onCodeModeChange(checked); if (checked) onUncensoredModeChange(false); }}>
-                            <Code2 className="mr-2 h-4 w-4" /> Code Mode
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem checked={isUncensoredMode} onCheckedChange={(checked) => { onUncensoredModeChange(checked); if (checked) onCodeModeChange(false); }}>
-                            <ShieldOff className="mr-2 h-4 w-4" /> Uncensored Mode
-                        </DropdownMenuCheckboxItem>
+                         <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                            <div className="flex items-center justify-between w-full">
+                                <Label htmlFor="code-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
+                                    <Code2 className="w-4 h-4" />
+                                    Code Mode
+                                </Label>
+                                <Switch
+                                    id="code-mode-switch"
+                                    checked={isCodeMode}
+                                    onCheckedChange={(checked) => { onCodeModeChange(checked); if (checked) onUncensoredModeChange(false); }}
+                                />
+                            </div>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                             <div className="flex items-center justify-between w-full">
+                                <Label htmlFor="uncensored-mode-switch" className="flex items-center gap-2 cursor-pointer pr-4">
+                                     <ShieldOff className="w-4 h-4" />
+                                     Uncensored Mode
+                                </Label>
+                                <Switch
+                                    id="uncensored-mode-switch"
+                                    checked={isUncensoredMode}
+                                    onCheckedChange={(checked) => { onUncensoredModeChange(checked); if (checked) onCodeModeChange(false); }}
+                                />
+                            </div>
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
@@ -328,12 +348,20 @@ export function ChatView({
 
   const handleSubmit = useCallback(async (userInput: string) => {
     if (!userInput && !attachedFile) return;
+    
+    let finalAiMode = aiMode;
+    if (isCodeMode) finalAiMode = 'code';
+    if (isUncensoredMode) finalAiMode = 'uncensored';
 
     setInput("");
     setAttachedFile(null);
-    await onMessageSubmit({ userInput, aiMode, file: attachedFile });
-    setAiMode(null); // Reset temporary mode after submission
-  }, [onMessageSubmit, attachedFile, aiMode]);
+    await onMessageSubmit({ userInput, aiMode: finalAiMode, file: attachedFile });
+    
+    // Reset temporary modes, but not toggled modes
+    if (aiMode && !isCodeMode && !isUncensoredMode) {
+      setAiMode(null);
+    }
+  }, [onMessageSubmit, attachedFile, aiMode, isCodeMode, isUncensoredMode]);
 
   const handleRegenerate = useCallback(() => {
     if (!activeChat || activeChat.messages.length === 0) return;
