@@ -8,6 +8,7 @@ import Image from "next/image";
 import { Button } from "../ui/button";
 import { UserAvatar } from "./user-avatar";
 import Link from "next/link";
+import { ThemeLogo } from "./theme-logo";
 
 type SidebarProps = {
     isSidebarOpen: boolean;
@@ -28,8 +29,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
             <div className="p-4 flex items-center justify-between h-[65px] flex-shrink-0">
                 <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
                      <button onClick={onToggleSidebar} className="flex-shrink-0">
-                        <Image src="/logo-dark.png" alt="WinkyAI Logo" width={24} height={24} className="dark:hidden" />
-                        <Image src="/logo.png" alt="WinkyAI Logo" width={24} height={24} className="hidden dark:block" />
+                        <ThemeLogo />
                     </button>
                     {isSidebarOpen && <span className="font-semibold text-lg">WinkyAI</span>}
                 </div>
