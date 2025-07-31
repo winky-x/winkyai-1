@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, Wrench, Code2, ShieldOff } from "lucide-react";
+import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, Wrench, Code2, ShieldOff, X } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -14,6 +14,7 @@ import Image from "next/image";
 import { FilePreview } from "./file-preview";
 import useVisualViewportResize from "@/hooks/use-visual-viewport-resize";
 import { TooltipWrapper } from "./tooltip-wrapper";
+import { Badge } from "@/components/ui/badge";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -175,7 +176,7 @@ const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isG
     </div>
 );
 
-const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, setAiMode, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => {
+const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, aiMode, setAiMode, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
@@ -212,6 +213,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
     const handleTakePhoto = () => photoInputRef.current?.click();
     const handleFileUpload = () => fileInputRef.current?.click();
     
+    const isTempModeActive = aiMode === 'deep-research' || aiMode === 'search';
     
     return (
         <div className="relative w-full max-w-3xl mx-auto">
@@ -219,6 +221,23 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            onSubmit={handleFormSubmit}
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
+                {isTempModeActive && (
+                    <div className="flex items-center justify-between mb-2">
+                         <Badge variant="secondary" className="capitalize">
+                            {aiMode.replace('-', ' ')} Mode
+                         </Badge>
+                         <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="w-6 h-6 rounded-full"
+                            onClick={() => setAiMode(null)}
+                            aria-label="Clear Mode"
+                         >
+                            <X className="w-4 h-4"/>
+                         </Button>
+                    </div>
+                )}
                 {attachedFile && (
                     <div className="relative mb-2 p-2 bg-muted/50 rounded-lg max-w-fit">
                         <FilePreview file={attachedFile} />
@@ -511,3 +530,5 @@ export function ChatView({
       </div>
   );
 }
+
+    
