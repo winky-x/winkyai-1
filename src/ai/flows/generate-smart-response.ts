@@ -48,11 +48,11 @@ const getOpenRouterKeys = (): string[] => {
 
 // Model definitions
 const MODELS = {
-    research: ["tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo", "mistralai/mistral-7b-instruct:free"],
-    code: ["deepseek/deepseek-coder-6.7b-instruct", "meta-llama/codellama-70b-instruct:free", "qwen/qwen-2-72b-instruct"],
+    research: ["tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "mistralai/mistral-7b-instruct:free"],
+    code: ["deepseek/deepseek-coder-6.7b-instruct:free", "meta-llama/codellama-70b-instruct:free", "qwen/qwen-2-72b-instruct:free"],
     vision: ["google/gemini-pro-vision"], // Sticking to Gemini for vision for now
-    uncensored: ["cognitivecomputations/dolphin-mistral-24b-venice-edition:free", "uncensored/dolphin-mixtral-8x7b", "gryphe/mythomax-l2-13b"],
-    default: ["tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo"],
+    uncensored: ["cognitivecomputations/dolphin-mistral-24b-venice-edition:free", "uncensored/dolphin-mixtral-8x7b:free", "gryphe/mythomax-l2-13b:free"],
+    default: ["tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free"],
 };
 
 // Task detection logic
