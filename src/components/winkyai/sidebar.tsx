@@ -29,7 +29,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                 <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
                      <button onClick={onToggleSidebar} className="flex-shrink-0">
                         <Image src="/logo-dark.png" alt="WinkyAI Logo" width={24} height={24} className="dark:hidden" />
-                        <Image src="/logo.png" alt="WinkyAI Logo" width={24} height={24} className="hidden dark:inline" />
+                        <Image src="/logo.png" alt="WinkyAI Logo" width={24} height={24} className="hidden dark:block" />
                     </button>
                     {isSidebarOpen && <span className="font-semibold text-lg">WinkyAI</span>}
                 </div>
