@@ -108,7 +108,7 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
                         const toolResult = await tool.function.function(JSON.parse(data.choices[0].message.tool_calls[0].function.arguments));
                         messages.push({ role: 'tool', tool_call_id: data.choices[0].message.tool_calls[0].id, content: JSON.stringify(toolResult) });
                         // Call again with the tool result
-                        return fetchWithFallback(models, messages, tools);
+                        return await fetchWithFallback(models, messages, tools);
                     }
                 }
                 return data.choices[0].message.content;
