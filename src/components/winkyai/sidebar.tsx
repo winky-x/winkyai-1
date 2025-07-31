@@ -3,7 +3,7 @@
 
 import type { ChatSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Compass, PanelLeftClose, PanelLeftOpen, Plus, Settings } from "lucide-react";
+import { Compass, PanelLeftOpen, Plus, Settings } from "lucide-react";
 import Image from "next/image";
 import { Button } from "../ui/button";
 import { UserAvatar } from "./user-avatar";
