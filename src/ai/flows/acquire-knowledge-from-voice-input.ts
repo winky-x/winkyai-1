@@ -37,7 +37,7 @@ export const googleSearchTool = ai.defineTool({
     const searchEngineId = process.env.SEARCH_ENGINE_ID;
     
     if (!googleApiKey || !searchEngineId) {
-        return JSON.stringify({ error: "Google Search API key or Search Engine ID is not configured." });
+        return JSON.stringify({ error: "Google Search API key or Search Engine ID is not configured. Please add them to your environment variables." });
     }
 
     const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}&num=7`;
