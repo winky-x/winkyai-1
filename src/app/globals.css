@@ -79,6 +79,16 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-headline;
   }
+  
+  /* Custom Active Button Styles */
+  .dark button:not([data-variant="link"]):active {
+    background-color: #3a3a3a; /* Light grey for dark theme */
+  }
+  
+  html:not(.dark) button:not([data-variant="link"]):active {
+    background-color: #e5e5e5; /* Medium-dark grey for light theme */
+  }
+
 }
 
 @layer components {
