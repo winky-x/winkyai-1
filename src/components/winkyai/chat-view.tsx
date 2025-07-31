@@ -13,6 +13,7 @@ import type { ChatSession, AIMode } from "@/lib/types";
 import Image from "next/image";
 import { FilePreview } from "./file-preview";
 import { Badge } from "../ui/badge";
+import useVisualViewportResize from "@/hooks/use-visual-viewport-resize";
 
 // SpeechRecognition type definition for browser compatibility
 declare global {
@@ -255,15 +256,17 @@ type ChatViewProps = {
     onSpeak: (text: string) => Promise<void>;
     onNewChat: () => void;
     onToggleSidebar: () => void;
+    isSidebarOpen: boolean;
 }
 
-export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChange, onMessageSubmit, onSpeak, onNewChat, onToggleSidebar }: ChatViewProps) {
+export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChange, onMessageSubmit, onSpeak, onNewChat, onToggleSidebar, isSidebarOpen }: ChatViewProps) {
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const { toast } = useToast();
   const [welcomeHeading, setWelcomeHeading] = useState(welcomeHeadings[0]);
   const [attachedFile, setAttachedFile] = useState<{data: string, type: string, name: string} | null>(null);
   const [aiMode, setAiMode] = useState<AIMode | null>(null);
+  const viewportHeight = useVisualViewportResize();
 
 
   useEffect(() => {
@@ -401,13 +404,18 @@ export function ChatView({ activeChat, isGenerating, speakMode, onSpeakModeChang
   
 
   return (
-    <div className="flex flex-col flex-1 h-screen bg-background">
+    <div 
+      className="flex flex-col flex-1 bg-background"
+      style={{ height: viewportHeight ? `${viewportHeight}px` : '100%' }}
+    >
         <header className="p-2 flex items-center justify-between border-b flex-shrink-0">
              <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden">
                 <Menu />
             </Button>
-            <h1 className="font-semibold text-lg">{activeChat?.name || 'WinkyAI'}</h1>
-            <Button variant="ghost" size="icon" onClick={onNewChat}>
+            <div className="flex-1 text-center">
+                <h1 className="font-semibold text-lg truncate px-2">{activeChat?.name || 'WinkyAI'}</h1>
+            </div>
+            <Button variant="ghost" size="icon" onClick={onNewChat} aria-label="New Chat">
                 <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" className="fill-foreground"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
             </Button>
         </header>

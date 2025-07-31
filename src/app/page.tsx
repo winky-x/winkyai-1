@@ -10,7 +10,10 @@ import { Sidebar } from "@/components/winkyai/sidebar";
 import { ChatView } from "@/components/winkyai/chat-view";
 import { acquireKnowledgeFromVoiceInput } from "@/ai/flows/acquire-knowledge-from-voice-input";
 import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Menu } from "lucide-react";
+import Image from "next/image";
 
 export default function Home() {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
@@ -26,6 +29,11 @@ export default function Home() {
 
   useEffect(() => {
     setAudio(new Audio());
+  }, []);
+
+  useEffect(() => {
+    // On initial load, always close the sidebar for a clean start.
+    setSidebarOpen(false);
   }, []);
 
   const speak = useCallback(async (text: string) => {
@@ -118,12 +126,12 @@ export default function Home() {
               content: m.contentForAI || m.content
           }));
     
-          const { smartResponse } = await generateSmartResponse({
+          const response = await generateSmartResponse({
               voiceTranscription: contentForAI,
               ultraMode: aiMode === 'deep-research',
               chatHistory: chatHistoryForApi,
           });
-          responseContent = smartResponse;
+          responseContent = response.smartResponse;
       }
       
       const assistantMessage: Message = {
@@ -199,7 +207,7 @@ export default function Home() {
   const activeChat = chats.find(chat => chat.id === activeChatId);
 
   return (
-    <main className="flex h-screen w-full bg-background overflow-x-hidden">
+    <main className="flex w-full bg-background overflow-x-hidden h-screen">
       <div className="hidden md:flex">
          <Sidebar
           isSidebarOpen={isSidebarOpen}
@@ -214,9 +222,6 @@ export default function Home() {
        <div className="md:hidden">
         <Sheet open={isMobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
             <SheetContent side="left" className="p-0 w-[260px]">
-            <SheetHeader>
-                <SheetTitle className="sr-only">WinkyAI Menu</SheetTitle>
-            </SheetHeader>
             <Sidebar
                 isSidebarOpen={true} // Always open in mobile sheet view
                 onToggleSidebar={() => setMobileSidebarOpen(false)}
@@ -240,6 +245,7 @@ export default function Home() {
         onSpeak={(text) => speak(text)}
         onNewChat={createNewChat}
         onToggleSidebar={() => setMobileSidebarOpen(true)}
+        isSidebarOpen={isSidebarOpen}
       />
     </main>
   );
