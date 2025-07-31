@@ -71,7 +71,7 @@ const InputActions = ({ aiMode, setAiMode, speakMode, onSpeakModeChange, hasCont
                 </DropdownMenu>
              </TooltipWrapper>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center">
                 <TooltipWrapper text="Tools & Modes">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -238,7 +238,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            onSubmit={handleFormSubmit}
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
-               {activeBadgeMode && (
+               {activeBadgeMode && (aiMode === 'deep-research' || aiMode === 'search') && (
                 <div className="flex items-center justify-between p-1">
                     <Badge variant="secondary" className="capitalize">
                          {getBadgeContent(activeBadgeMode)}
@@ -248,12 +248,9 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                         variant="ghost"
                         size="icon"
                         className="w-6 h-6 rounded-full"
-                        onClick={() => {
-                            if (isCodeMode) onCodeModeChange(false);
-                            if (isUncensoredMode) onUncensoredModeChange(false);
-                            if (aiMode) setAiMode(null);
-                        }}
+                        onClick={() => setAiMode(null)}
                     >
+                        <X className="w-4 h-4"/>
                     </Button>
                 </div>
                )}
@@ -513,9 +510,16 @@ export function ChatView({
 
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
           {!activeChat ? (
-            <ChatEmptyState heading={welcomeHeading}>
-                <ChatInput {...chatInputProps} />
-            </ChatEmptyState>
+             <div className="flex flex-col items-center justify-center h-full text-center p-4">
+                <div className="flex flex-col items-center justify-center gap-8">
+                    <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200">
+                        {welcomeHeading}
+                    </h1>
+                    <div className="w-full max-w-3xl">
+                        <ChatInput {...chatInputProps} />
+                    </div>
+                </div>
+            </div>
           ) : (
             <div className="max-w-none">
             {activeChat.messages.map((message) => (
