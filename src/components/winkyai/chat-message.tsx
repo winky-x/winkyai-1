@@ -133,7 +133,7 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                                         const title = props.children[0].toString().substring(5);
                                         return <SourceCard href={props.href!} children={[title]} />;
                                     }
-                                    if(props.href?.startsWith(window.location.origin)) {
+                                    if(props.href && typeof window !== 'undefined' && props.href.startsWith(window.location.origin)) {
                                          return <Link href={props.href}>{props.children}</Link>
                                     }
                                     return <Badge asChild variant="secondary" className="not-prose"><a {...props} target="_blank" rel="noopener noreferrer">{props.children}</a></Badge>
@@ -152,3 +152,4 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
     </div>
   );
 }
+

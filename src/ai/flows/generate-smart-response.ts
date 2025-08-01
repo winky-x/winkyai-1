@@ -156,7 +156,7 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
     const openRouterKeys = getOpenRouterKeys();
     if (openRouterKeys.length === 0) {
         console.warn("No OpenRouter API keys found. Falling back to Gemini.");
-        return callGemini(messages, tools.length > 0);
+        return callGemini(messages);
     }
     
     let lastError: any = null;
@@ -187,6 +187,7 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
                         
                         const newMessages = [...messages, data.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
                         
+                        // Recursive call with the tool result in history
                         return await fetchWithFallback(models, newMessages, tools);
                     }
                 }
@@ -203,17 +204,17 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
     }
     
     console.error("All OpenRouter models failed. Falling back to Gemini.", lastError);
-    return callGemini(messages, tools.length > 0);
+    return callGemini(messages);
 }
 
-async function callGemini(messages: any[], useSearchTool: boolean): Promise<string> {
+async function callGemini(messages: any[]): Promise<string> {
     try {
         const geminiMessages = messages.map(msg => ({
             ...msg,
             role: msg.role === 'assistant' ? 'model' : (msg.role === 'tool' ? 'tool' : 'user'),
         })).filter(msg => msg.role !== 'system');
         
-        const toolsForGemini = useSearchTool ? [googleSearchTool] : [];
+        const toolsForGemini = [googleSearchTool];
         
         const { output } = await ai.generate({
             model: 'googleai/gemini-1.5-flash',
@@ -284,7 +285,7 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
     
     const messages = [
         { role: 'system', content: systemPrompt },
-        ...chatHistory,
+        ...chatHistory.slice(-10), // Use the last 10 messages for context
         { role: 'user', content: voiceTranscription },
     ];
     
@@ -294,13 +295,12 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
         type: 'function',
         function: {
             name: 'googleSearch',
-            description: googleSearchTool.info.description,
-            parameters: googleSearchTool.info.inputSchema,
+            description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
+            parameters: googleSearchToolInputSchema,
         }
     };
     
-    const useSearch = aiMode === 'deep-research' || aiMode === 'search' || (voiceTranscription.toLowerCase().includes('search for') || voiceTranscription.toLowerCase().includes('look up'));
-    const tools = useSearch ? [openRouterToolFormat] : [];
+    const tools = [openRouterToolFormat];
     
     const responseContent = await fetchWithFallback(modelsToTry, messages, tools);
     
@@ -315,9 +315,10 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
   // Pass the full history, the flow will handle it.
   const history = input.chatHistory.map(m => ({
     role: m.role as 'user' | 'assistant' | 'tool',
-    content: m.contentForAI || m.content,
+    content: m.content || null,
     ...(m.role === 'tool' && { tool_call_id: m.tool_call_id }),
   }));
 
   return generateSmartResponseFlow({ ...input, chatHistory: history });
 }
+
