@@ -19,7 +19,7 @@ import { googleSearchTool } from './acquire-knowledge-from-voice-input';
 const GenerateSmartResponseInputSchema = z.object({
   voiceTranscription: z
     .string()
-    .describe('The transcribed text from the user\'s voice input.'),
+    .describe("The transcribed text from the user's voice input."),
   ultraMode: z
     .boolean()
     .describe('Whether the response should be in superintelligent mode.'),
@@ -233,15 +233,23 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
 
     const tools = [];
     if (aiMode === 'deep-research' || aiMode === 'search') {
-        // Correctly reference the imported tool object
         if (googleSearchTool) {
              tools.push({
                 type: 'function',
                 function: {
                     name: 'googleSearch',
-                    description: googleSearchTool.info.description,
-                    parameters: googleSearchTool.info.inputSchema,
-                    function: googleSearchTool // Pass the actual Genkit tool object for Gemini
+                    description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
+                    parameters: {
+                      type: 'object',
+                      properties: {
+                        query: {
+                          type: 'string',
+                          description: 'The search query to use for finding information.',
+                        },
+                      },
+                      required: ['query'],
+                    },
+                    function: googleSearchTool
                 }
             });
         }
