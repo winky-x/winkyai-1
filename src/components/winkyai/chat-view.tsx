@@ -51,7 +51,32 @@ const ChatEmptyState = ({ heading }: { heading: string }) => (
     </div>
 );
 
-const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => (
+const AIModeBadge = ({ aiMode, onClear }: { aiMode: AIMode, onClear: () => void }) => {
+    if (!aiMode) return null;
+    return (
+        <Badge
+            variant="outline"
+            className="capitalize flex items-center gap-2 border-0 bg-black text-white dark:text-cyan-300 py-2 px-4"
+        >
+            <div className="flex items-center gap-2">
+                {aiMode === 'deep-research' && <Telescope className="w-4 h-4" />}
+                {aiMode === 'search' && <Search className="w-4 h-4" />}
+                {aiMode.replace('-', ' ')}
+            </div>
+            <button
+                type="button"
+                className="w-4 h-4"
+                onClick={onClear}
+                aria-label="Clear Mode"
+            >
+                <X className="w-4 h-4"/>
+            </button>
+        </Badge>
+    );
+};
+
+
+const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange, aiMode }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
              <TooltipWrapper text="Attach File">
@@ -112,6 +137,15 @@ const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isG
                     </DropdownMenuContent>
                 </DropdownMenu>
             </TooltipWrapper>
+
+             <div className="hidden md:flex items-center gap-2">
+                 {aiMode && (aiMode === 'deep-research' || aiMode === 'search') && (
+                    <>
+                        <div className="h-6 w-px bg-border mx-2" />
+                        <AIModeBadge aiMode={aiMode} onClear={() => setAiMode(null)} />
+                    </>
+                 )}
+            </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -219,25 +253,8 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
                 {isTempModeActive && (
-                     <div className="mb-2 inline-flex">
-                         <Badge
-                             variant="outline"
-                             className="capitalize flex items-center gap-2 border-0 bg-black text-white dark:text-cyan-300 py-2 px-4"
-                         >
-                            <div className="flex items-center gap-2">
-                                {aiMode === 'deep-research' && <Telescope className="w-4 h-4" />}
-                                {aiMode === 'search' && <Search className="w-4 h-4" />}
-                                {aiMode.replace('-', ' ')}
-                            </div>
-                            <button
-                                type="button"
-                                className="w-4 h-4"
-                                onClick={() => setAiMode(null)}
-                                aria-label="Clear Mode"
-                            >
-                                <X className="w-4 h-4"/>
-                            </button>
-                         </Badge>
+                     <div className="mb-2 inline-flex md:hidden">
+                        <AIModeBadge aiMode={aiMode} onClear={() => setAiMode(null)} />
                      </div>
                 )}
                 {attachedFile && (
@@ -284,6 +301,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                 onCodeModeChange={onCodeModeChange}
                 isUncensoredMode={isUncensoredMode}
                 onUncensoredModeChange={onUncensoredModeChange}
+                aiMode={aiMode}
                />
            </form>
        </div>
