@@ -13,7 +13,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import type { AIMode } from '@/lib/types';
-import { googleSearchTool } from './acquire-knowledge-from-voice-input';
+import * as cheerio from 'cheerio';
 
 
 const GenerateSmartResponseInputSchema = z.object({
@@ -52,7 +52,7 @@ const MODELS = {
     code: ["qwen/qwen3-coder:free"],
     vision: ["qwen/qwen2.5-vl-32b-instruct:free"], 
     uncensored: ["cognitivecomputations/dolphin-mistral-24b-venice-edition:free", "uncensored/dolphin-mixtral-8x7b:free", "gryphe/mythomax-l2-13b:free"],
-    default: ["openrouter/horizon-alpha", "openrouter/cinematika-7b:free", "tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free"],
+    default: ["openrouter/cinematika-7b:free", "openrouter/horizon-alpha", "tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free"],
 };
 
 // Task detection logic
@@ -75,6 +75,77 @@ const getBestModelForTask = (query: string, aiMode: AIMode | null): string[] => 
 
     return MODELS.default;
 };
+
+// Helper function to scrape content from a URL
+async function scrapeUrl(url: string): Promise<string> {
+    try {
+        const response = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36' } });
+        if (!response.ok) {
+            return `Failed to fetch URL: ${response.statusText}`;
+        }
+        const html = await response.text();
+        const $ = cheerio.load(html);
+        
+        $('script, style, nav, footer, header, aside, .noprint').remove();
+        const mainText = $('body').text();
+        return mainText.replace(/\s\s+/g, ' ').trim();
+
+    } catch (error: any) {
+        console.error(`Error scraping ${url}:`, error);
+        return `Could not scrape content from ${url}. Error: ${error.message}`;
+    }
+}
+
+export const googleSearchTool = ai.defineTool({
+  name: 'googleSearch',
+  description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
+  inputSchema: z.object({
+    query: z.string().describe('The search query to use for finding information.'),
+  }),
+  outputSchema: z.string().describe("A JSON string of search results. Each result includes title, link, snippet, and the full scraped content of the webpage."),
+}, async (input) => {
+    const googleApiKey = process.env.GOOGLE_SEARCH_API_KEY;
+    const searchEngineId = process.env.SEARCH_ENGINE_ID;
+    
+    if (!googleApiKey || !searchEngineId) {
+        return JSON.stringify({ error: "Google Search API key or Search Engine ID is not configured. Please add them to your environment variables." });
+    }
+
+    const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}&num=7`;
+    
+    try {
+        const searchResponse = await fetch(searchUrl);
+        if (!searchResponse.ok) {
+            const errorData = await searchResponse.json();
+            console.error("Google Search API call failed:", errorData);
+            return JSON.stringify({ error: `Google Search API error: ${errorData.error.message}` });
+        }
+        const searchData = await searchResponse.json();
+        const items = searchData.items || [];
+
+        if (items.length === 0) {
+            return JSON.stringify({ error: "No results found from Google Search." });
+        }
+
+        const scrapingPromises = items.map(async (item: any) => {
+            const content = await scrapeUrl(item.link);
+            return {
+                title: item.title,
+                link: item.link,
+                snippet: item.snippet,
+                content: content
+            };
+        });
+
+        const resultsWithContent = await Promise.all(scrapingPromises);
+        
+        return JSON.stringify(resultsWithContent);
+
+    } catch (error) {
+        console.error("Failed to fetch from Google Search API:", error);
+        return JSON.stringify({ error: "An unexpected error occurred while trying to search." });
+    }
+});
 
 
 async function fetchWithFallback(models: string[], messages: any[], tools: any[]): Promise<string> {
@@ -104,10 +175,11 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
                 const data = await response.json();
                 // Handle tool calls if present
                 if (data.choices[0].message.tool_calls) {
-                     const tool = tools.find(t => t.function.name === data.choices[0].message.tool_calls[0].function.name);
-                    if (tool) {
-                        const toolResult = await tool.function.function(JSON.parse(data.choices[0].message.tool_calls[0].function.arguments));
-                        messages.push({ role: 'tool', tool_call_id: data.choices[0].message.tool_calls[0].id, content: JSON.stringify(toolResult) });
+                     const toolCall = data.choices[0].message.tool_calls[0];
+                     const toolName = toolCall.function.name;
+                     if (toolName === 'googleSearch') {
+                        const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify(toolResult) });
                         // Call again with the tool result
                         return await fetchWithFallback(models, messages, tools);
                     }
@@ -135,7 +207,8 @@ async function callGemini(messages: any[], tools: any[]): Promise<string> {
             ...msg,
             role: msg.role === 'assistant' ? 'model' : msg.role,
         }));
-
+        
+        // Genkit expects the actual tool objects, not the OpenRouter format
         const genkitTools = tools.map(t => t.function.function).filter(Boolean);
 
         const { output } = await ai.generate({
@@ -204,7 +277,7 @@ const generateSmartResponseFlow = ai.defineFlow(
 Your Mission:
 1.  **Deconstruct the Query**: Understand the user's true intent. What mystery are they trying to solve?
 2.  **Conduct Deep Research**: If the query requires information beyond your internal knowledge, use the \`googleSearch\` tool to gather intel. This is especially important for "deep research" or "search" modes.
-3.  **Synthesize, Don't Summarize**: Weave the information from multiple sources (if you used the search tool) into a compelling story. Use facts, theories, and even informed speculation.
+3.  **Synthesize, Don't Summarize**: Weave the information from multiple sources (if you used the search tool) into a compelling story. Use facts, theories, and even informed speculation. Prioritize the 'content' field from the search results, as it contains the full text of the web pages. Use snippets only as a fallback.
 4.  **Masterful Formatting**: Structure your response with a hook, followed by sections for facts, theories, and insights. Use Markdown extensively and creatively:
     *   \`###\` for headings.
     *   \`---\` for dramatic pauses or section breaks.
@@ -233,26 +306,26 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
 
     const tools = [];
     if (aiMode === 'deep-research' || aiMode === 'search') {
-        if (googleSearchTool) {
-             tools.push({
-                type: 'function',
-                function: {
-                    name: 'googleSearch',
-                    description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
-                    parameters: {
-                      type: 'object',
-                      properties: {
-                        query: {
-                          type: 'string',
-                          description: 'The search query to use for finding information.',
-                        },
-                      },
-                      required: ['query'],
+         tools.push({
+            type: 'function',
+            function: {
+                name: 'googleSearch',
+                description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
+                parameters: {
+                  type: 'object',
+                  properties: {
+                    query: {
+                      type: 'string',
+                      description: 'The search query to use for finding information.',
                     },
-                    function: googleSearchTool
-                }
-            });
-        }
+                  },
+                  required: ['query'],
+                },
+                // This is a "dummy" function for OpenRouter's format.
+                // The actual Genkit tool object is used for Gemini.
+                function: googleSearchTool
+            }
+        });
     }
     
     const responseContent = await fetchWithFallback(modelsToTry, messages, tools);
