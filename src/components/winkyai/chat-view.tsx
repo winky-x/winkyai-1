@@ -219,23 +219,26 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
                 {isTempModeActive && (
-                    <div className="flex items-center justify-between mb-2">
-                         <Badge variant="outline" className="capitalize flex items-center gap-2 border-0 bg-black text-white dark:text-cyan-300">
-                            {aiMode === 'deep-research' && <Telescope className="w-4 h-4" />}
-                            {aiMode === 'search' && <Search className="w-4 h-4" />}
-                            {aiMode.replace('-', ' ')} Mode
-                         </Badge>
-                         <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="w-6 h-6 rounded-full text-white dark:text-cyan-300 hover:bg-zinc-800"
-                            onClick={() => setAiMode(null)}
-                            aria-label="Clear Mode"
+                     <div className="mb-2">
+                         <Badge
+                             variant="outline"
+                             className="capitalize flex items-center justify-between gap-2 border-0 bg-black text-white dark:text-cyan-300 py-1.5 px-3"
                          >
-                            <X className="w-4 h-4"/>
-                         </Button>
-                    </div>
+                            <div className="flex items-center gap-2">
+                                {aiMode === 'deep-research' && <Telescope className="w-4 h-4" />}
+                                {aiMode === 'search' && <Search className="w-4 h-4" />}
+                                {aiMode.replace('-', ' ')}
+                            </div>
+                            <button
+                                type="button"
+                                className="w-4 h-4"
+                                onClick={() => setAiMode(null)}
+                                aria-label="Clear Mode"
+                            >
+                                <X className="w-4 h-4"/>
+                            </button>
+                         </Badge>
+                     </div>
                 )}
                 {attachedFile && (
                     <div className="relative mb-2 p-2 bg-muted/50 rounded-lg max-w-fit">
