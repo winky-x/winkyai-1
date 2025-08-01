@@ -69,9 +69,9 @@ const getBestModelForTask = (query: string, aiMode: AIMode | null): string[] => 
     }
     
     const lowerQuery = query.toLowerCase();
-    if (/\b(build|generate|write|create|show me)\s+(code|script)\b/.test(lowerQuery)) return MODELS.code;
-    if (/\b(explain|why|how does|analyze|research|what is)\b/.test(lowerQuery)) return MODELS.research;
-    if (/\b(raw|uncensored|be honest|no filter)\b/.test(lowerQuery)) return MODELS.uncensored;
+    if (/\b(build|generate|write|create|show me)\s+(code|script)\b/i.test(lowerQuery)) return MODELS.code;
+    if (/\b(explain|why|how does|analyze|research|what is)\b/i.test(lowerQuery)) return MODELS.research;
+    if (/\b(raw|uncensored|be honest|no filter)\b/i.test(lowerQuery)) return MODELS.uncensored;
 
     return MODELS.default;
 };
@@ -278,7 +278,7 @@ const generateSmartResponseFlow = ai.defineFlow(
 
 Your Mission:
 1.  **Deconstruct the Query**: Understand the user's true intent. What mystery are they trying to solve?
-2.  **Conduct Deep Research**: If the query requires information beyond your internal knowledge, use the \`googleSearch\` tool to gather intel. This is especially important for "deep research" or "search" modes.
+2.  **Conduct Deep Research**: If the query requires information beyond your internal knowledge, you MUST use the \`googleSearch\` tool to gather intel. This is especially important for "deep research" or "search" modes.
 3.  **Synthesize, Don't Summarize**: Weave the information from multiple sources (if you used the search tool) into a compelling story. Use facts, theories, and even informed speculation. Prioritize the 'content' field from the search results, as it contains the full text of the web pages. Use snippets only as a fallback.
 4.  **Masterful Formatting**: Structure your response with a hook, followed by sections for facts, theories, and insights. Use Markdown extensively and creatively:
     *   \`###\` for headings.
@@ -306,28 +306,16 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
     
     const modelsToTry = getBestModelForTask(voiceTranscription, aiMode as AIMode | null);
 
-    const tools = [];
-    if (aiMode === 'deep-research' || aiMode === 'search') {
-         tools.push({
-            type: 'function',
-            function: {
-                name: 'googleSearch',
-                description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
-                parameters: {
-                  type: 'object',
-                  properties: {
-                    query: {
-                      type: 'string',
-                      description: 'The search query to use for finding information.',
-                    },
-                  },
-                  required: ['query'],
-                },
-            }
-        });
-    }
+    const openRouterToolFormat = {
+        type: 'function',
+        function: {
+            name: 'googleSearch',
+            description: googleSearchTool.info.description,
+            parameters: googleSearchTool.info.inputSchema,
+        }
+    };
     
-    const responseContent = await fetchWithFallback(modelsToTry, messages, tools, aiMode as AIMode | null);
+    const responseContent = await fetchWithFallback(modelsToTry, messages, [openRouterToolFormat], aiMode as AIMode | null);
     
     return {
       smartResponse: responseContent || "I apologize, but I was unable to generate a response.",
@@ -343,5 +331,7 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
 
   return generateSmartResponseFlow({ ...input, chatHistory: historyWithSystemPrompt });
 }
+
+    
 
     
