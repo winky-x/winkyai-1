@@ -148,11 +148,11 @@ export const googleSearchTool = ai.defineTool({
 });
 
 
-async function fetchWithFallback(models: string[], messages: any[], tools: any[]): Promise<string> {
+async function fetchWithFallback(models: string[], messages: any[], tools: any[], aiMode: AIMode | null): Promise<string> {
     const openRouterKeys = getOpenRouterKeys();
     if (openRouterKeys.length === 0) {
         console.warn("No OpenRouter API keys found. Falling back to Gemini.");
-        return callGemini(messages, tools);
+        return callGemini(messages, aiMode);
     }
     
     let lastError: any = null;
@@ -181,7 +181,7 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
                         const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
                         messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify(toolResult) });
                         // Call again with the tool result
-                        return await fetchWithFallback(models, messages, tools);
+                        return await fetchWithFallback(models, messages, tools, aiMode);
                     }
                 }
                 return data.choices[0].message.content;
@@ -197,10 +197,10 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
     
     // If loop finishes without returning, all models failed. Fallback to Gemini.
     console.error("All OpenRouter models failed. Falling back to Gemini.", lastError);
-    return callGemini(messages, tools);
+    return callGemini(messages, aiMode);
 }
 
-async function callGemini(messages: any[], tools: any[]): Promise<string> {
+async function callGemini(messages: any[], aiMode: AIMode | null): Promise<string> {
     try {
         // Convert messages to Gemini format if needed (role: 'model' for assistant)
         const geminiMessages = messages.map(msg => ({
@@ -208,14 +208,16 @@ async function callGemini(messages: any[], tools: any[]): Promise<string> {
             role: msg.role === 'assistant' ? 'model' : msg.role,
         }));
         
-        // Genkit expects the actual tool objects, not the OpenRouter format
-        const genkitTools = tools.map(t => t.function.function).filter(Boolean);
-
+        const toolsForGemini = [];
+        if (aiMode === 'deep-research' || aiMode === 'search') {
+            toolsForGemini.push(googleSearchTool);
+        }
+        
         const { output } = await ai.generate({
             model: 'googleai/gemini-1.5-flash',
             prompt: "You are WinkyX, a helpful AI assistant.",
             history: geminiMessages,
-            tools: genkitTools,
+            tools: toolsForGemini,
             config: {
                 safetySettings: [
                   {
@@ -321,14 +323,11 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
                   },
                   required: ['query'],
                 },
-                // This is a "dummy" function for OpenRouter's format.
-                // The actual Genkit tool object is used for Gemini.
-                function: googleSearchTool
             }
         });
     }
     
-    const responseContent = await fetchWithFallback(modelsToTry, messages, tools);
+    const responseContent = await fetchWithFallback(modelsToTry, messages, tools, aiMode as AIMode | null);
     
     return {
       smartResponse: responseContent || "I apologize, but I was unable to generate a response.",
@@ -344,3 +343,5 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
 
   return generateSmartResponseFlow({ ...input, chatHistory: historyWithSystemPrompt });
 }
+
+    
