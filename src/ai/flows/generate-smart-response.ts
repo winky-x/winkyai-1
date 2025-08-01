@@ -96,12 +96,14 @@ async function scrapeUrl(url: string): Promise<string> {
     }
 }
 
+const googleSearchToolInputSchema = z.object({
+    query: z.string().describe('The search query to use for finding information.'),
+});
+
 export const googleSearchTool = ai.defineTool({
   name: 'googleSearch',
   description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
-  inputSchema: z.object({
-    query: z.string().describe('The search query to use for finding information.'),
-  }),
+  inputSchema: googleSearchToolInputSchema,
   outputSchema: z.string().describe("A JSON string of search results. Each result includes title, link, snippet, and the full scraped content of the webpage."),
 }, async (input) => {
     const googleApiKey = process.env.GOOGLE_SEARCH_API_KEY;
@@ -310,7 +312,7 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
         type: 'function',
         function: {
             name: 'googleSearch',
-            description: googleSearchTool.info.description,
+            description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
             parameters: googleSearchTool.info.inputSchema,
         }
     };
@@ -331,7 +333,3 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
 
   return generateSmartResponseFlow({ ...input, chatHistory: historyWithSystemPrompt });
 }
-
-    
-
-    
