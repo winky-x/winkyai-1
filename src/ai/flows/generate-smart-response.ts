@@ -114,7 +114,7 @@ export const googleSearchTool = ai.defineTool({
         return JSON.stringify({ error: "Google Search API key or Search Engine ID is not configured. Please add them to your environment variables." });
     }
 
-    const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}&num=7`;
+    const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}&num=9`;
     
     try {
         const searchResponse = await fetch(searchUrl);
@@ -294,8 +294,8 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
         type: 'function',
         function: {
             name: 'googleSearch',
-            description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
-            parameters: googleSearchToolInputSchema,
+            description: googleSearchTool.info.description,
+            parameters: googleSearchTool.info.inputSchema,
         }
     };
     
@@ -312,8 +312,7 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
 
 
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
-  // We remove the last 10 messages slice to ensure full context is sent.
-  // The flow now expects the full history.
+  // Pass the full history, the flow will handle it.
   const history = input.chatHistory.map(m => ({
     role: m.role as 'user' | 'assistant' | 'tool',
     content: m.contentForAI || m.content,

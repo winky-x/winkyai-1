@@ -2,14 +2,13 @@
 import { cn } from "@/lib/utils";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "../ui/button";
-import { Copy, RefreshCw, Speaker, Eye, ExternalLink } from "lucide-react";
+import { Copy, RefreshCw, Speaker, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Message } from "@/lib/types";
 import { FilePreview } from "./file-preview";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "../ui/badge";
 
@@ -38,9 +37,9 @@ const SourceCard = ({ href, children }: { href: string, children: React.ReactNod
                  <div className="flex-shrink-0 h-10 w-10 bg-secondary rounded-md flex items-center justify-center">
                     <ExternalLink className="w-5 h-5 text-secondary-foreground"/>
                  </div>
-                 <div className="flex-1">
-                     <p className="font-semibold text-sm line-clamp-1">{title}</p>
-                     <p className="text-xs text-muted-foreground line-clamp-1">{href}</p>
+                 <div className="flex-1 min-w-0">
+                     <p className="font-semibold text-sm truncate">{title}</p>
+                     <p className="text-xs text-muted-foreground truncate">{href}</p>
                  </div>
             </div>
         </Link>
