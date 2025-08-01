@@ -108,6 +108,7 @@ export default function Home() {
 
     let currentChatId = activeChatId;
     let newChatCreated = false;
+    let currentMessages: Message[] = [];
 
     if (!currentChatId) {
         const newChat: ChatSession = {
@@ -119,19 +120,23 @@ export default function Home() {
         setActiveChatId(newChat.id);
         currentChatId = newChat.id;
         newChatCreated = true;
+        currentMessages = newChat.messages;
     } else {
-        setChats(prev => prev.map(chat => 
-            chat.id === currentChatId ? {...chat, messages: [...chat.messages, userMessage]} : chat
-        ));
+        setChats(prev => prev.map(chat => {
+            if (chat.id === currentChatId) {
+                const updatedChat = {...chat, messages: [...chat.messages, userMessage]};
+                currentMessages = updatedChat.messages;
+                return updatedChat;
+            }
+            return chat;
+        }));
     }
 
     try {
-      const chatHistoryForApi = (newChatCreated 
-        ? [] 
-        : chats.find(c => c.id === currentChatId)?.messages.slice(-10) || []
-      ).map(m => ({
-          role: m.role as 'user' | 'assistant', 
-          content: m.contentForAI || m.content
+      const chatHistoryForApi = (currentMessages.slice(0, -1) || []).map(m => ({
+          role: m.role as 'user' | 'assistant' | 'system' | 'tool',
+          content: m.contentForAI || m.content,
+          tool_call_id: m.tool_call_id,
       }));
 
       const response = await generateSmartResponse({

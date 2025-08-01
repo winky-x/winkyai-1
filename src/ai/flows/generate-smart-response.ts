@@ -26,7 +26,7 @@ const GenerateSmartResponseInputSchema = z.object({
   aiMode: z.nullable(z.string()).describe('The selected AI mode which determines the model.'),
   chatHistory: z.array(z.object({
     role: z.enum(['user', 'assistant', 'system', 'tool']),
-    content: z.string(),
+    content: z.string().nullable(),
     tool_call_id: z.string().optional(),
   })).describe('The past conversation history.'),
 });
@@ -185,13 +185,10 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
                         const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
                         
                         // Add the original assistant message with tool_calls
-                        messages.push(data.choices[0].message);
-                        
-                        // Add the tool result message
-                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: toolResult });
+                        const newMessages = [...messages, data.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
                         
                         // Call again with the tool result
-                        return await fetchWithFallback(models, messages, tools, aiMode);
+                        return await fetchWithFallback(models, newMessages, tools, aiMode);
                     }
                 }
                 return data.choices[0].message.content;
@@ -322,12 +319,14 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
         type: 'function',
         function: {
             name: 'googleSearch',
-            description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
+            description: googleSearchTool.description,
             parameters: googleSearchToolInputSchema,
         }
     };
     
-    const responseContent = await fetchWithFallback(modelsToTry, messages, [openRouterToolFormat], aiMode as AIMode | null);
+    const tools = (aiMode === 'deep-research' || aiMode === 'search') ? [openRouterToolFormat] : [];
+
+    const responseContent = await fetchWithFallback(modelsToTry, messages, tools, aiMode as AIMode | null);
     
     return {
       smartResponse: responseContent || "I apologize, but I was unable to generate a response.",
@@ -337,9 +336,5 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
 
 
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
-  const historyWithSystemPrompt = [
-    ...input.chatHistory.map(msg => ({...msg, role: msg.role as 'user' | 'assistant' | 'system' | 'tool'}))
-  ];
-
-  return generateSmartResponseFlow({ ...input, chatHistory: historyWithSystemPrompt });
+  return generateSmartResponseFlow(input);
 }
