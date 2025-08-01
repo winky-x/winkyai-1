@@ -220,7 +220,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            >
                 {isTempModeActive && (
                     <div className="flex items-center justify-between mb-2">
-                         <Badge variant="secondary" className="capitalize flex items-center gap-2">
+                         <Badge variant="outline" className="capitalize flex items-center gap-2 border-0 bg-black text-white dark:text-cyan-300">
                             {aiMode === 'deep-research' && <Telescope className="w-4 h-4" />}
                             {aiMode === 'search' && <Search className="w-4 h-4" />}
                             {aiMode.replace('-', ' ')} Mode
@@ -229,7 +229,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="w-6 h-6 rounded-full"
+                            className="w-6 h-6 rounded-full text-white dark:text-cyan-300 hover:bg-zinc-800"
                             onClick={() => setAiMode(null)}
                             aria-label="Clear Mode"
                          >
