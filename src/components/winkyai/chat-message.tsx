@@ -2,14 +2,16 @@
 import { cn } from "@/lib/utils";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "../ui/button";
-import { Copy, RefreshCw, Speaker, Eye } from "lucide-react";
+import { Copy, RefreshCw, Speaker, Eye, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Message } from "@/lib/types";
 import { FilePreview } from "./file-preview";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-
+import Image from "next/image";
+import Link from "next/link";
+import { Badge } from "../ui/badge";
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
@@ -26,6 +28,24 @@ const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => voi
         </div>
     );
 };
+
+const SourceCard = ({ href, children }: { href: string, children: React.ReactNode[] }) => {
+    const title = children[0]?.toString() || 'Source';
+    // A real implementation would fetch metadata for a richer card
+    return (
+        <Link href={href} target="_blank" rel="noopener noreferrer" className="not-prose block my-2 border rounded-lg hover:bg-muted/50 transition-colors">
+            <div className="p-4 flex items-center gap-4">
+                 <div className="flex-shrink-0 h-10 w-10 bg-secondary rounded-md flex items-center justify-center">
+                    <ExternalLink className="w-5 h-5 text-secondary-foreground"/>
+                 </div>
+                 <div className="flex-1">
+                     <p className="font-semibold text-sm line-clamp-1">{title}</p>
+                     <p className="text-xs text-muted-foreground line-clamp-1">{href}</p>
+                 </div>
+            </div>
+        </Link>
+    )
+}
 
 
 export function ChatMessage({ message, children, onSpeak, onRegenerate }: { message: Message, children?: React.ReactNode, onSpeak: () => void, onRegenerate: () => void }) {
@@ -49,17 +69,11 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
         handleCopy(codeString);
     }
     
-    const handlePreview = () => {
-        toast({ title: "Preview not available", description: "This feature is coming soon!" });
-    }
-
-    return !inline ? (
-      <div className="my-4 rounded-md bg-muted dark:bg-black/80 border dark:border-zinc-700">
-        <div className="flex items-center justify-end px-3 py-1.5 border-b dark:border-zinc-700">
+    return !inline && match ? (
+      <div className="my-4 rounded-md bg-muted dark:bg-black/80 border dark:border-zinc-700 not-prose">
+        <div className="flex items-center justify-between px-3 py-1.5 border-b dark:border-zinc-700">
+             <span className="text-xs text-muted-foreground">{match[1]}</span>
             <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="w-7 h-7" onClick={handlePreview}>
-                    <Eye className="w-4 h-4 text-muted-foreground" />
-                </Button>
                 <Button variant="ghost" size="icon" className="w-7 h-7" onClick={handleCodeCopy}>
                     <Copy className="w-4 h-4 text-muted-foreground" />
                 </Button>
@@ -67,10 +81,11 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
         </div>
         <SyntaxHighlighter
           style={vscDarkPlus}
-          language={match ? match[1] : 'text'}
+          language={match[1]}
           PreTag="div"
           {...props}
           customStyle={{ margin: 0, padding: '1rem', background: 'transparent' }}
+          codeTagProps={{ style: { fontFamily: 'var(--font-mono)' } }}
         >
           {codeString}
         </SyntaxHighlighter>
@@ -114,6 +129,16 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                                 th: ({node, ...props}) => <TableHead {...props} />,
                                 td: ({node, ...props}) => <TableCell {...props} />,
                                 code: CodeBlock,
+                                a: ({ node, ...props }) => {
+                                    if (props.children?.[0]?.toString().startsWith('CARD:')) {
+                                        const title = props.children[0].toString().substring(5);
+                                        return <SourceCard href={props.href!} children={[title]} />;
+                                    }
+                                    if(props.href?.startsWith(window.location.origin)) {
+                                         return <Link href={props.href}>{props.children}</Link>
+                                    }
+                                    return <Badge asChild variant="secondary" className="not-prose"><a {...props} target="_blank" rel="noopener noreferrer">{props.children}</a></Badge>
+                                }
                             }}
                         >
                             {content}

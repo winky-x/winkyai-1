@@ -182,7 +182,7 @@ export default function Home() {
     } finally {
       setIsGenerating(false);
     }
-  }, [activeChatId, chats, speak, speakMode, toast, isCodeMode, isUncensoredMode]);
+  }, [activeChatId, speak, speakMode, toast, isCodeMode, isUncensoredMode]);
 
   // Load chats from localStorage on initial render
   useEffect(() => {
@@ -198,6 +198,10 @@ export default function Home() {
         localStorage.removeItem("chatHistory");
       }
     }
+    const savedName = localStorage.getItem("winkyUserName");
+    if (savedName) {
+        setUserName(savedName);
+    }
   }, []);
 
   // Save chats to localStorage whenever they change
@@ -205,7 +209,7 @@ export default function Home() {
     try {
       if (chats.length > 0) {
           localStorage.setItem("chatHistory", JSON.stringify(chats));
-      } else {
+      } else if (localStorage.getItem("chatHistory")) {
           localStorage.removeItem("chatHistory");
       }
     } catch (error) {
