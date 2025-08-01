@@ -25,8 +25,9 @@ const GenerateSmartResponseInputSchema = z.object({
     .describe('Whether the response should be in superintelligent mode.'),
   aiMode: z.nullable(z.string()).describe('The selected AI mode which determines the model.'),
   chatHistory: z.array(z.object({
-    role: z.enum(['user', 'assistant', 'system']),
+    role: z.enum(['user', 'assistant', 'system', 'tool']),
     content: z.string(),
+    tool_call_id: z.string().optional(),
   })).describe('The past conversation history.'),
 });
 export type GenerateSmartResponseInput = z.infer<typeof GenerateSmartResponseInputSchema>;
@@ -175,20 +176,28 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
 
             if (response.ok) {
                 const data = await response.json();
+                
                 // Handle tool calls if present
                 if (data.choices[0].message.tool_calls) {
                      const toolCall = data.choices[0].message.tool_calls[0];
                      const toolName = toolCall.function.name;
                      if (toolName === 'googleSearch') {
                         const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
-                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify(toolResult) });
+                        
+                        // Add the original assistant message with tool_calls
+                        messages.push(data.choices[0].message);
+                        
+                        // Add the tool result message
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: toolResult });
+                        
                         // Call again with the tool result
                         return await fetchWithFallback(models, messages, tools, aiMode);
                     }
                 }
                 return data.choices[0].message.content;
             } else {
-                lastError = new Error(`OpenRouter request failed for model ${model} with status: ${response.status}`);
+                const errorBody = await response.text();
+                lastError = new Error(`OpenRouter request failed for model ${model} with status: ${response.status} - ${errorBody}`);
                 console.warn(lastError.message);
             }
         } catch (error) {
@@ -300,8 +309,9 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
     const messages = [
         { role: 'system', content: systemPrompt },
         ...chatHistory.map(msg => ({
-            role: msg.role as 'user' | 'assistant',
-            content: msg.content
+            role: msg.role as 'user' | 'assistant' | 'tool',
+            content: msg.content,
+            ...(msg.role === 'tool' && { tool_call_id: msg.tool_call_id }),
         })),
         { role: 'user', content: voiceTranscription },
     ];
@@ -313,7 +323,7 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
         function: {
             name: 'googleSearch',
             description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
-            parameters: googleSearchTool.info.inputSchema,
+            parameters: googleSearchToolInputSchema,
         }
     };
     
@@ -328,7 +338,7 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
 
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
   const historyWithSystemPrompt = [
-    ...input.chatHistory.map(msg => ({...msg, role: msg.role as 'user' | 'assistant' | 'system'}))
+    ...input.chatHistory.map(msg => ({...msg, role: msg.role as 'user' | 'assistant' | 'system' | 'tool'}))
   ];
 
   return generateSmartResponseFlow({ ...input, chatHistory: historyWithSystemPrompt });
