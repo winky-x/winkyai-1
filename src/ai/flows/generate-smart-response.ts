@@ -136,11 +136,13 @@ async function callGemini(messages: any[], tools: any[]): Promise<string> {
             role: msg.role === 'assistant' ? 'model' : msg.role,
         }));
 
+        const genkitTools = tools.map(t => t.function.function).filter(Boolean);
+
         const { output } = await ai.generate({
             model: 'googleai/gemini-1.5-flash',
             prompt: "You are WinkyX, a helpful AI assistant.",
             history: geminiMessages,
-            tools: tools.map(t => t.function.function),
+            tools: genkitTools,
             config: {
                 safetySettings: [
                   {
@@ -231,15 +233,15 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
 
     const tools = [];
     if (aiMode === 'deep-research' || aiMode === 'search') {
-        const genkitTool = ai.getTool('googleSearch');
-        if (genkitTool) {
+        // Correctly reference the imported tool object
+        if (googleSearchTool) {
              tools.push({
                 type: 'function',
                 function: {
                     name: 'googleSearch',
-                    description: genkitTool.info.description,
-                    parameters: genkitTool.info.inputSchema,
-                    function: genkitTool.fn
+                    description: googleSearchTool.info.description,
+                    parameters: googleSearchTool.info.inputSchema,
+                    function: googleSearchTool // Pass the actual Genkit tool object for Gemini
                 }
             });
         }
