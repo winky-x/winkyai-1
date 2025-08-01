@@ -222,7 +222,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                      <div className="mb-2">
                          <Badge
                              variant="outline"
-                             className="capitalize flex items-center justify-between gap-2 border-0 bg-black text-white dark:text-cyan-300 py-1.5 px-3"
+                             className="capitalize flex items-center gap-2 border-0 bg-black text-white dark:text-cyan-300 py-2 px-4"
                          >
                             <div className="flex items-center gap-2">
                                 {aiMode === 'deep-research' && <Telescope className="w-4 h-4" />}
