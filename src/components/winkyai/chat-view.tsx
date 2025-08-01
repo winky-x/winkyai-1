@@ -219,7 +219,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
            className="premium-border-form flex flex-col gap-2 p-3 shadow-lg"
            >
                 {isTempModeActive && (
-                     <div className="mb-2">
+                     <div className="mb-2 inline-flex">
                          <Badge
                              variant="outline"
                              className="capitalize flex items-center gap-2 border-0 bg-black text-white dark:text-cyan-300 py-2 px-4"
