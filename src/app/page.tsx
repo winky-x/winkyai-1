@@ -182,7 +182,7 @@ export default function Home() {
     } finally {
       setIsGenerating(false);
     }
-  }, [activeChatId, speak, speakMode, toast, isCodeMode, isUncensoredMode]);
+  }, [activeChatId, speak, speakMode, toast, isCodeMode, isUncensoredMode, chats]);
 
   // Load chats from localStorage on initial render
   useEffect(() => {
@@ -276,3 +276,5 @@ export default function Home() {
     </main>
   );
 }
+
+    

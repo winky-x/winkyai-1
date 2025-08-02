@@ -285,7 +285,7 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
     
     const messages = [
         { role: 'system', content: systemPrompt },
-        ...chatHistory.slice(-10), // Use the last 10 messages for context
+        ...chatHistory, // Use full history
         { role: 'user', content: voiceTranscription },
     ];
     
@@ -295,7 +295,7 @@ ${ultraMode || aiMode === 'deep-research' ? "You are in Ultra Mode (Deep Researc
         type: 'function',
         function: {
             name: 'googleSearch',
-            description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
+            description: googleSearchTool.description,
             parameters: googleSearchToolInputSchema,
         }
     };
@@ -322,3 +322,4 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
   return generateSmartResponseFlow({ ...input, chatHistory: history });
 }
 
+    
