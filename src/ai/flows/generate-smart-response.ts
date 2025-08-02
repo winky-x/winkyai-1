@@ -92,7 +92,7 @@ export const googleSearchTool = ai.defineTool({
         return JSON.stringify({ error: "Google Search API key or Search Engine ID is not configured. Please add them to your environment variables." });
     }
 
-    const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}&num=9`;
+    const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(input.query)}&num=10`;
     
     try {
         const searchResponse = await fetch(searchUrl);
@@ -108,7 +108,7 @@ export const googleSearchTool = ai.defineTool({
             return JSON.stringify({ error: "No results found from Google Search." });
         }
 
-        const scrapingPromises = items.slice(0, 7).map(async (item: any) => {
+        const scrapingPromises = items.slice(0, 8).map(async (item: any) => {
             const content = await scrapeUrl(item.link);
             return {
                 title: item.title,
@@ -134,15 +134,15 @@ const researchPlannerAgentInputSchema = z.object({
 });
 const researchPlannerAgent = ai.defineTool({
     name: 'researchPlanner',
-    description: 'Analyzes a user query and generates a list of 5-7 diverse, parallel search queries to gather comprehensive information.',
+    description: 'Analyzes a user query and generates a list of 7-10 diverse, parallel search queries to gather comprehensive information.',
     inputSchema: researchPlannerAgentInputSchema,
     outputSchema: z.object({
-        queries: z.array(z.string()).describe('An array of 5-7 targeted search queries.'),
+        queries: z.array(z.string()).describe('An array of 7-10 targeted search queries.'),
     }),
 }, async ({ originalQuery }) => {
     const { output } = await ai.generate({
         model: 'googleai/gemini-1.5-flash',
-        prompt: `You are a world-class research analyst. Your job is to take a user's query and break it down into a set of 5-7 diverse and specific search engine queries to gather comprehensive, multi-faceted information.
+        prompt: `You are a world-class research analyst. Your job is to take a user's query and break it down into a set of 7-10 diverse and specific search engine queries to gather comprehensive, multi-faceted information.
 
 User Query: "${originalQuery}"
 
@@ -170,11 +170,11 @@ Return ONLY the JSON object with the "queries" array.`,
 // =================================================================================
 
 const MODELS = {
-    research: ["openrouter/horizon-alpha", "tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "mistralai/mistral-7b-instruct:free"],
+    research: ["tngtech/deepseek-r1t2-chimera:free", "openrouter/horizon-alpha", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "mistralai/mistral-7b-instruct:free"],
     code: ["qwen/qwen3-coder:free"],
     vision: ["qwen/qwen2.5-vl-32b-instruct:free"], 
     uncensored: ["cognitivecomputations/dolphin-mistral-24b-venice-edition:free", "uncensored/dolphin-mixtral-8x7b:free", "gryphe/mythomax-l2-13b:free"],
-    default: ["openrouter/cinematika-7b:free", "openrouter/horizon-alpha", "tngtech/deepseek-r1t2-chimera:free", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free"],
+    default: ["tngtech/deepseek-r1t2-chimera:free", "openrouter/horizon-alpha", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "openrouter/cinematika-7b:free"],
 };
 
 const getBestModelForTask = (query: string, aiMode: AIMode | null): string[] => {
@@ -342,24 +342,16 @@ ${JSON.stringify(searchResultsRaw, null, 2)}
 `;
 
     const systemPrompt = getSystemPrompt('deep-research', true);
+    const messages = [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: synthesisPrompt },
+    ];
+
+    const modelsToTry = getBestModelForTask(voiceTranscription, 'deep-research');
     
-    // Using a powerful, long-context model directly for the synthesis step is key for Phase 2.
-    const { output } = await ai.generate({
-        model: 'googleai/gemini-1.5-flash', // Chosen for its large context window and synthesis capabilities
-        system: systemPrompt,
-        prompt: synthesisPrompt,
-        config: {
-            safetySettings: [
-                { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
-                { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
-                { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
-                { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
-            ],
-        },
-    });
     console.log("Step 4: Synthesis complete.");
 
-    return output?.text || "I apologize, but I was unable to synthesize a research report from the gathered data.";
+    return await fetchWithFallback(modelsToTry, messages, []);
 }
 
 async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, chatHistory }: GenerateSmartResponseInput): Promise<string> {
