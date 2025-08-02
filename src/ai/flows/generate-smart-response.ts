@@ -225,14 +225,11 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
     return response;
 }
 
-async function runDeepResearch(input: GenerateSmartResponseInput, onUpdate: (data: ResearchData) => void): Promise<GenerateSmartResponseOutput> {
+async function runDeepResearch(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
     const { voiceTranscription } = input;
     
     // Phase 1 & 2: Planning and Parallel Searching/Scraping
     const researchResult = await researchAgent({ query: voiceTranscription });
-
-    // Send an update to the frontend with the plan
-    onUpdate(researchResult);
     
     // Phase 3: Synthesis with DeepSeek
     const synthesisPrompt = synthesisAgentPrompt(voiceTranscription, JSON.stringify(researchResult.scrapedData, null, 2));
@@ -262,7 +259,7 @@ const generateSmartResponseFlow = ai.defineFlow(
 );
 
 
-export async function generateSmartResponse(input: GenerateSmartResponseInput, onUpdate: (data: ResearchData) => void = () => {}): Promise<GenerateSmartResponseOutput> {
+export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
   const history = input.chatHistory.map(m => ({
     role: m.role as 'user' | 'assistant' | 'tool',
     content: m.content || '',
@@ -275,7 +272,7 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput, o
   const flowInput = { ...input, chatHistory: cleanHistory };
   
   if (input.aiMode === 'deep-research') {
-    return runDeepResearch(flowInput, onUpdate);
+    return runDeepResearch(flowInput);
   }
 
   const responseContent = await runStandardGeneration(flowInput);

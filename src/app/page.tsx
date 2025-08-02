@@ -109,9 +109,7 @@ export default function Home() {
     let currentChatId = activeChatId;
     let newChatCreated = false;
     let currentMessages: Message[] = [];
-    let researchMessageId: string | null = null;
-
-
+    
     if (!currentChatId) {
         const newChat: ChatSession = {
             id: crypto.randomUUID(),
@@ -134,17 +132,17 @@ export default function Home() {
         }));
     }
 
-    // For deep research, add a placeholder message first
     if (finalAiMode === 'deep-research') {
-        const researchMessage: Message = {
-            id: crypto.randomUUID(),
-            role: 'assistant',
+        const placeholderId = crypto.randomUUID();
+        const placeholderMessage: Message = {
+            id: placeholderId,
+            role: "assistant",
             content: '',
-            state: 'planning', // Initial state
+            state: 'planning',
+            researchData: { plan: [], scrapedData: [], report: '' }
         };
-        researchMessageId = researchMessage.id;
-        setChats(prev => prev.map(chat => 
-            chat.id === currentChatId ? {...chat, messages: [...chat.messages, researchMessage]} : chat
+         setChats(prev => prev.map(chat => 
+            chat.id === currentChatId ? {...chat, messages: [...chat.messages, placeholderMessage]} : chat
         ));
     }
 
@@ -156,64 +154,32 @@ export default function Home() {
           tool_call_id: m.tool_call_id,
       }));
       
-      const onResearchUpdate = (researchData: ResearchData) => {
-        if (finalAiMode === 'deep-research' && researchMessageId) {
-             setChats(prev => prev.map(chat => {
-                if (chat.id === currentChatId) {
-                    const newMessages = chat.messages.map(m => {
-                        if (m.id === researchMessageId) {
-                            return { ...m, state: 'in-progress', researchData };
-                        }
-                        return m;
-                    });
-                    return {...chat, messages: newMessages};
-                }
-                return chat;
-            }));
-        }
-      };
-
-
       const response = await generateSmartResponse({
           voiceTranscription: contentForAI,
           ultraMode: finalAiMode === 'deep-research',
           chatHistory: chatHistoryForApi,
           aiMode: finalAiMode,
-      }, onResearchUpdate);
+      });
 
       const responseContent = response.smartResponse;
       
-      let assistantMessage: Message;
-
-      if (finalAiMode === 'deep-research' && response.researchData && researchMessageId) {
-        // Find the placeholder and update it with the final data
-         setChats(prev => prev.map(chat => {
-            if (chat.id === currentChatId) {
-                const newMessages = chat.messages.map(m => {
-                    if (m.id === researchMessageId) {
-                         return {
-                            ...m,
-                            state: 'complete',
-                            content: responseContent,
-                            researchData: response.researchData,
-                        };
-                    }
-                    return m;
-                })
-                return {...chat, messages: newMessages};
-            }
-            return chat;
-        }));
-      } else {
-        assistantMessage = {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: responseContent,
-        };
-         setChats(prev => prev.map(chat => 
-            chat.id === currentChatId ? {...chat, messages: [...chat.messages, assistantMessage]} : chat
-        ));
-      }
+      const assistantMessage: Message = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: responseContent,
+        researchData: response.researchData,
+        state: 'complete',
+      };
+      
+      setChats(prev => prev.map(chat => {
+           if (chat.id === currentChatId) {
+                const messages = finalAiMode === 'deep-research' 
+                    ? chat.messages.filter(m => m.state !== 'planning')
+                    : chat.messages;
+                return {...chat, messages: [...messages, assistantMessage]};
+           }
+           return chat;
+      }));
       
       if (speakMode) {
         await speak(responseContent);
@@ -227,6 +193,7 @@ export default function Home() {
         description: "There was a problem generating a response. Please try again.",
       });
       
+      // Rollback the user message on error
       setChats(prev => prev.map(chat => 
         chat.id === currentChatId 
             ? {...chat, messages: chat.messages.filter(msg => msg.id !== userMessage.id)} 
@@ -334,3 +301,5 @@ export default function Home() {
     </main>
   );
 }
+
+    
