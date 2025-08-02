@@ -228,6 +228,7 @@ async function fetchWithFallback(models: string[], messages: any[], tools: any[]
                      if (toolCall.function.name === 'googleSearch') {
                         const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
                         const newMessages = [...messages, data.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
+                        // Continue the conversation with the tool result
                         return await fetchWithFallback(models, newMessages, tools);
                     }
                 }
@@ -351,6 +352,7 @@ ${JSON.stringify(searchResultsRaw, null, 2)}
     
     console.log("Step 4: Synthesis complete.");
 
+    // Using fetchWithFallback to call the model, which will use DeepSeek first.
     return await fetchWithFallback(modelsToTry, messages, []);
 }
 
