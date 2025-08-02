@@ -231,6 +231,15 @@ async function runDeepResearch(input: GenerateSmartResponseInput): Promise<Gener
     // Phase 1 & 2: Planning and Parallel Searching/Scraping
     const researchResult = await researchAgent({ query: voiceTranscription });
     
+    // Safety check to prevent crashes if research agent fails
+    if (!researchResult) {
+        console.error("Deep research agent returned no result.");
+        return {
+            smartResponse: "I'm sorry, but the deep research process failed to retrieve any information. Please try again.",
+            researchData: { plan: [], scrapedData: [], report: "Research failed." }
+        };
+    }
+
     // Phase 3: Synthesis with DeepSeek
     const synthesisPrompt = synthesisAgentPrompt(voiceTranscription, JSON.stringify(researchResult.scrapedData, null, 2));
     
@@ -262,7 +271,7 @@ const generateSmartResponseFlow = ai.defineFlow(
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
   const history = input.chatHistory.map(m => ({
     role: m.role as 'user' | 'assistant' | 'tool',
-    content: m.content || '',
+    content: m.contentForAI || m.content,
     ...(m.role === 'tool' && { tool_call_id: m.tool_call_id }),
   }));
 
