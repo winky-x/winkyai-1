@@ -1,6 +1,4 @@
 
-
-
 export type AIMode = 'deep-research' | 'search' | 'code' | 'uncensored' | 'vision';
 
 export type ResearchData = {
@@ -23,7 +21,7 @@ export type Message = {
   aiMode?: AIMode;
   tool_call_id?: string;
   state?: 'planning' | 'in-progress' | 'complete';
-  researchData?: ResearchData;
+  researchData?: Partial<ResearchData>; // Can be partial during the process
 };
 
 export type ChatSession = {

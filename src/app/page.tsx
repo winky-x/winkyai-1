@@ -109,6 +109,8 @@ export default function Home() {
     let currentChatId = activeChatId;
     let newChatCreated = false;
     let currentMessages: Message[] = [];
+    let researchMessageId: string | null = null;
+
 
     if (!currentChatId) {
         const newChat: ChatSession = {
@@ -140,6 +142,7 @@ export default function Home() {
             content: '',
             state: 'planning', // Initial state
         };
+        researchMessageId = researchMessage.id;
         setChats(prev => prev.map(chat => 
             chat.id === currentChatId ? {...chat, messages: [...chat.messages, researchMessage]} : chat
         ));
@@ -152,23 +155,42 @@ export default function Home() {
           content: m.contentForAI || m.content,
           tool_call_id: m.tool_call_id,
       }));
+      
+      const onResearchUpdate = (researchData: ResearchData) => {
+        if (finalAiMode === 'deep-research' && researchMessageId) {
+             setChats(prev => prev.map(chat => {
+                if (chat.id === currentChatId) {
+                    const newMessages = chat.messages.map(m => {
+                        if (m.id === researchMessageId) {
+                            return { ...m, state: 'in-progress', researchData };
+                        }
+                        return m;
+                    });
+                    return {...chat, messages: newMessages};
+                }
+                return chat;
+            }));
+        }
+      };
+
 
       const response = await generateSmartResponse({
           voiceTranscription: contentForAI,
           ultraMode: finalAiMode === 'deep-research',
           chatHistory: chatHistoryForApi,
           aiMode: finalAiMode,
-      });
+      }, onResearchUpdate);
+
       const responseContent = response.smartResponse;
       
       let assistantMessage: Message;
 
-      if (finalAiMode === 'deep-research' && response.researchData) {
+      if (finalAiMode === 'deep-research' && response.researchData && researchMessageId) {
         // Find the placeholder and update it with the final data
          setChats(prev => prev.map(chat => {
             if (chat.id === currentChatId) {
                 const newMessages = chat.messages.map(m => {
-                    if (m.state === 'planning') {
+                    if (m.id === researchMessageId) {
                          return {
                             ...m,
                             state: 'complete',

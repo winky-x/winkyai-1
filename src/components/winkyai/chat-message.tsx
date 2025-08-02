@@ -98,8 +98,8 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
   };
 
   const renderContent = () => {
-    if (state === 'planning') {
-        return <ResearchInProgress />;
+    if (state === 'planning' || state === 'in-progress') {
+        return <ResearchInProgress researchData={researchData} />;
     }
     if (children) {
         return <div>{children}</div>;
@@ -153,7 +153,7 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                     </div>
                 )}
                 {renderContent()}
-                 {!isUser && content && state !== 'planning' && (
+                 {!isUser && content && state !== 'planning' && state !== 'in-progress' && (
                     <MessageActionBar onCopy={() => handleCopy(content)} onRegenerate={onRegenerate} onSpeak={onSpeak} />
                 )}
             </div>

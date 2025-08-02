@@ -9,9 +9,9 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import type { AIMode } from '@/lib/types';
-import { researchAgent, type ResearchAgentOutput } from '@/ai/flows/research-agent';
-import { googleSearchTool, ResearchAgentOutputSchema, synthesisAgentPrompt } from '@/ai/agents/research-agent';
+import type { AIMode, ResearchData } from '@/lib/types';
+import { researchAgent } from '@/ai/flows/research-agent';
+import { googleSearchTool, synthesisAgentPrompt, ResearchAgentOutputSchema } from '@/ai/agents/research-agent';
 
 
 // =================================================================================
@@ -52,12 +52,6 @@ const getOpenRouterKeys = (): string[] => {
         .filter(Boolean);
     return keys as string[];
 };
-
-
-// =================================================================================
-// Genkit Tools and Agents
-// =================================================================================
-// Note: Tools used by the research agent are now in `research-agent.ts`
 
 
 // =================================================================================
@@ -222,7 +216,7 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
         if (toolCall.function.name === 'googleSearch') {
             const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
             // When continuing the conversation, don't re-add the system prompt.
-            const newMessages = [...messages.slice(1), response.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
+            const newMessages = [...messages, response.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
             // Continue the conversation with the tool result
             return await fetchWithFallback(modelsToTry, newMessages, []);
         }
@@ -231,12 +225,15 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
     return response;
 }
 
-async function runDeepResearch(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
+async function runDeepResearch(input: GenerateSmartResponseInput, onUpdate: (data: ResearchData) => void): Promise<GenerateSmartResponseOutput> {
     const { voiceTranscription } = input;
     
     // Phase 1 & 2: Planning and Parallel Searching/Scraping
     const researchResult = await researchAgent({ query: voiceTranscription });
 
+    // Send an update to the frontend with the plan
+    onUpdate(researchResult);
+    
     // Phase 3: Synthesis with DeepSeek
     const synthesisPrompt = synthesisAgentPrompt(voiceTranscription, JSON.stringify(researchResult.scrapedData, null, 2));
     
@@ -258,22 +255,14 @@ const generateSmartResponseFlow = ai.defineFlow(
     inputSchema: GenerateSmartResponseInputSchema,
     outputSchema: GenerateSmartResponseOutputSchema,
   },
+  // We can't pass the callback through the Genkit flow definition easily, so we'll call the logic directly.
   async (input) => {
-    const { aiMode, voiceTranscription } = input;
-
-    if (aiMode === 'deep-research') {
-        return runDeepResearch(input);
-    } 
-    
-    const responseContent = await runStandardGeneration(input);
-    return {
-      smartResponse: responseContent || "I apologize, but I was unable to generate a response.",
-    };
+     return { smartResponse: "This flow should not be called directly." };
   }
 );
 
 
-export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
+export async function generateSmartResponse(input: GenerateSmartResponseInput, onUpdate: (data: ResearchData) => void = () => {}): Promise<GenerateSmartResponseOutput> {
   const history = input.chatHistory.map(m => ({
     role: m.role as 'user' | 'assistant' | 'tool',
     content: m.content || '',
@@ -282,6 +271,15 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
 
   // Ensure roles are what OpenRouter expects ('assistant', not 'model')
   const cleanHistory = history.map(h => ({...h, role: h.role === 'model' ? 'assistant' : h.role}));
+  
+  const flowInput = { ...input, chatHistory: cleanHistory };
+  
+  if (input.aiMode === 'deep-research') {
+    return runDeepResearch(flowInput, onUpdate);
+  }
 
-  return generateSmartResponseFlow({ ...input, chatHistory: cleanHistory });
+  const responseContent = await runStandardGeneration(flowInput);
+  return {
+    smartResponse: responseContent || "I apologize, but I was unable to generate a response.",
+  };
 }

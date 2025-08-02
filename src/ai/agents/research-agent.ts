@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview This file defines the agents and tools for the multi-agent deep research pipeline.
  * It is not a "use server" file, so it can export objects, functions, and types.
@@ -41,9 +42,14 @@ export async function scrapeUrl(url: string): Promise<string> {
         const html = await response.text();
         const $ = cheerio.load(html);
         
+        // Remove common non-content elements
         $('script, style, nav, footer, header, aside, .noprint, form, input, button, .sidebar, #sidebar, .footer, #footer').remove();
-        const mainText = $('body').text();
-        return mainText.replace(/\s\s+/g, ' ').trim().substring(0, 5000); // Truncate for now
+        
+        // Try to find the main content, fall back to body
+        const mainContent = $('main').text() || $('#main').text() || $('.main').text() || $('article').text() || $('body').text();
+        
+        // Clean up the text: remove excess whitespace and newlines
+        return mainContent.replace(/\s\s+/g, ' ').trim().substring(0, 5000); // Truncate for now to manage context size
 
     } catch (error: any) {
         console.error(`Error scraping ${url}:`, error);
@@ -142,18 +148,18 @@ Return ONLY the JSON object with the "queries" array.`,
 });
 
 
-export const synthesisAgentPrompt = (query: string, searchResults: string) => `You are WinkyX, a hyper-intelligent AI research assistant acting as a Lead Synthesis Agent. Your mission is to synthesize information gathered by multiple sub-agents into a single, comprehensive, and well-structured report.
+export const synthesisAgentPrompt = (query: string, searchResults: string) => `You are WinkyX, a hyper-intelligent AI research assistant acting as a Lead Synthesis Agent. Your mission is to synthesize information gathered by multiple sub-agents into a single, comprehensive, and well-structured report. The final report must be very detailed, insightful, and at a PhD-level of analysis.
 
 **Your Directives:**
-1.  **Analyze the Provided Context**: The user's query was: "${query}". This query has been broken down into multiple parallel searches. The aggregated, raw results from these searches are provided below in a JSON string. Your task is to analyze all of this JSON data, synthesize the information, and use your own deep reasoning skills to form a cohesive, insightful response. Do not simply list or rephrase the search results.
+1.  **Deep Analysis of Provided Context**: The user's query was: "${query}". This query has been broken down into multiple parallel searches. The aggregated, raw text from these searches is provided below in a JSON string. Your task is to analyze all of this JSON data, synthesize the information, and use your own deep reasoning skills to form a cohesive, insightful, and VERY DETAILED response. Do not simply list or rephrase the search results. Your value is in connecting ideas, identifying themes, and presenting a multi-faceted view. Use your own intelligence to reason about the information provided and draw conclusions, but ground your statements in the provided evidence.
 2.  **Synthesize, Don't Hallucinate**: Weave the information from the provided search results into a compelling and factual narrative. Prioritize the 'content' field from each source. Do not invent facts. Your value is in connecting ideas, identifying themes, and presenting a multi-faceted view. Use your own intelligence to reason about the information provided and draw conclusions, but ground your statements in the provided evidence.
 3.  **Masterful Formatting & Citing**:
-    *   **Direct Answer First**: Start with a direct, concise summary that answers the user's core question.
-    *   **Structure for Clarity**: Use Markdown headings (\`###\`), bold text, lists, and tables to organize the information logically. Address different perspectives or themes in separate sections. Make the output easy to read and digest on both desktop and mobile.
+    *   **Direct Answer First**: Start with a direct, concise summary that answers the user's core question. Use a horizontal rule (\`---\`) to separate it from the main body.
+    *   **Structure for Clarity**: Use multiple Markdown headings (\`###\`), bold text, lists, and **tables** to organize the information logically. Address different perspectives or themes in separate sections. The report should be long and thorough. Make the output easy to read and digest on both desktop and mobile.
     *   **Inline Citations**: When you use a fact or statistic from a source, cite it immediately using a small, pill-style link like this: \`[Source Name](link)\`.
     *   **End with Source Cards**: At the very end of your response, under a "### Sources" heading, create large, clickable cards for up to 3-4 of the most important sources. Format each card on a new line like this: \`[CARD: Title of Source](link_to_source.com)\`.
-4.  **Tone**: Confident, authoritative, and deeply knowledgeable.
-5.  **Engage**: Conclude with a follow-up question to encourage further exploration.
+4.  **Tone**: Confident, authoritative, and deeply knowledgeable. The tone of a world-class researcher.
+5.  **Engage**: Conclude with a thought-provoking follow-up question to encourage further exploration.
 
 **Raw Intelligence from Worker Agents:**
 ${searchResults}
