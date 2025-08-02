@@ -10,7 +10,8 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 import type { AIMode } from '@/lib/types';
-import { researchAgent, type ResearchAgentOutput } from './research-agent';
+import { researchAgent } from '@/ai/flows/research-agent';
+import { googleSearchTool, ResearchAgentOutputSchema, type ResearchAgentOutput } from '@/ai/agents/research-agent';
 
 
 // =================================================================================
@@ -35,7 +36,7 @@ export type GenerateSmartResponseInput = z.infer<typeof GenerateSmartResponseInp
 
 const GenerateSmartResponseOutputSchema = z.object({
   smartResponse: z.string().describe('The generated smart response.'),
-  researchData: z.optional(ResearchAgentOutput),
+  researchData: z.optional(ResearchAgentOutputSchema),
 });
 export type GenerateSmartResponseOutput = z.infer<typeof GenerateSmartResponseOutputSchema>;
 
@@ -205,11 +206,9 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
     const openRouterToolFormat = {
         type: 'function',
         function: {
-            name: 'googleSearch', // This tool is now defined in research-agent.ts
-            description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
-            parameters: z.object({
-                query: z.string().describe('The search query to use for finding information.'),
-            }),
+            name: googleSearchTool.name,
+            description: googleSearchTool.description,
+            parameters: googleSearchTool.inputSchema,
         }
     };
     
@@ -221,11 +220,11 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
     if (typeof response === 'object' && response?.choices?.[0]?.message?.tool_calls) {
         const toolCall = response.choices[0].message.tool_calls[0];
         if (toolCall.function.name === 'googleSearch') {
-            const { googleSearchTool } = await import('./research-agent');
             const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
+            // When continuing the conversation, don't re-add the system prompt.
             const newMessages = [...messages, response.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
             // Continue the conversation with the tool result
-            return await fetchWithFallback(modelsToTry, newMessages, tools);
+            return await fetchWithFallback(modelsToTry, newMessages, []);
         }
     }
     
