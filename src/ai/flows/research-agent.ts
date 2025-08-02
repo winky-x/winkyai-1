@@ -40,7 +40,7 @@ export const researchAgentFlow = ai.defineFlow(
             }
             return Array.isArray(parsed) ? parsed : [];
         } catch (e) {
-            console.error("Failed to parse search result chunk:", res);
+            console.error("Failed to parse search result chunk:", res, e);
             return [];
         }
     });
