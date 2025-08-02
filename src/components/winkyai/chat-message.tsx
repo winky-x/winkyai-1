@@ -12,6 +12,7 @@ import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import Link from "next/link";
 import { Badge } from "../ui/badge";
 import { ResearchInProgress } from "./research-in-progress";
+import remarkGfm from 'remark-gfm';
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
@@ -98,17 +99,22 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
   };
 
   const renderContent = () => {
-    if (state === 'planning' || (state === 'complete' && !content)) {
+    // Show ResearchInProgress if the state is planning or if the report isn't generated yet
+    if (state === 'planning' || (state === 'complete' && researchData && !researchData.report)) {
         return <ResearchInProgress researchData={researchData} />;
     }
     if (children) {
         return <div>{children}</div>;
     }
+
+    const markdownContent = (state === 'complete' && researchData?.report) ? researchData.report : content;
+
     return (
          <div className="prose dark:prose-invert prose-p:whitespace-pre-wrap prose-p:leading-relaxed prose-p:my-2 prose-h1:text-2xl prose-h1:font-bold prose-h1:my-4 prose-h2:text-xl prose-h2:font-bold prose-h2:my-3 prose-h3:text-lg prose-h3:font-bold prose-h3:my-2">
             <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
                 components={{
-                    table: ({node, ...props}) => <div className="not-prose"><Table className="my-4" {...props} /></div>,
+                    table: ({node, ...props}) => <div className="not-prose overflow-x-auto"><Table className="my-4" {...props} /></div>,
                     thead: ({node, ...props}) => <TableHeader {...props} />,
                     tbody: ({node, ...props}) => <TableBody {...props} />,
                     tr: ({node, ...props}) => <TableRow {...props} />,
@@ -127,7 +133,7 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                     }
                 }}
             >
-                {content}
+                {markdownContent}
             </ReactMarkdown>
         </div>
     )

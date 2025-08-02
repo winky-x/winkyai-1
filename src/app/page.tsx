@@ -73,7 +73,6 @@ export default function Home() {
 
     let contentForAI = userInput;
     let contentForDisplay = userInput;
-    let fileForMessage = file;
 
     if (file) {
         try {
@@ -102,14 +101,14 @@ export default function Home() {
       role: "user",
       content: contentForDisplay,
       contentForAI: contentForAI,
-      file: fileForMessage,
+      file: file || undefined,
       aiMode: finalAiMode || undefined,
     };
 
     let currentChatId = activeChatId;
     let newChatCreated = false;
     let currentMessages: Message[] = [];
-    let placeholderId = '';
+    let placeholderId = crypto.randomUUID(); // Always generate a placeholder ID
     
     // Create or update chat with user message and placeholder
     if (!currentChatId) {
@@ -118,8 +117,8 @@ export default function Home() {
             name: userInput.split(' ').slice(0, 5).join(' ') || file?.name || "New Chat",
             messages: [userMessage],
         };
+         // Add placeholder for deep research
         if (finalAiMode === 'deep-research') {
-            placeholderId = crypto.randomUUID();
             const placeholderMessage: Message = {
                 id: placeholderId,
                 role: "assistant",
@@ -138,8 +137,8 @@ export default function Home() {
         setChats(prev => prev.map(chat => {
             if (chat.id === currentChatId) {
                 const updatedMessages = [...chat.messages, userMessage];
+                // Add placeholder for deep research
                 if (finalAiMode === 'deep-research') {
-                    placeholderId = crypto.randomUUID();
                     const placeholderMessage: Message = {
                         id: placeholderId,
                         role: "assistant",
@@ -178,7 +177,7 @@ export default function Home() {
         id: crypto.randomUUID(),
         role: "assistant",
         content: responseContent,
-        researchData: response.researchData,
+        researchData: response.researchData, // The full data with plan, scrapes, and report
         state: 'complete',
       };
       
@@ -193,7 +192,7 @@ export default function Home() {
            return chat;
       }));
       
-      if (speakMode) {
+      if (speakMode && responseContent) {
         await speak(responseContent);
       }
 

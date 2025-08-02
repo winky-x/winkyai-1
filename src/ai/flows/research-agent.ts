@@ -48,8 +48,8 @@ export const researchAgentFlow = ai.defineFlow(
     // Deduplicate links to avoid scraping the same page multiple times
     const uniqueLinks = Array.from(new Set(allItems.map(item => item.link).filter(Boolean)));
 
-    console.log(`Deep Research Pipeline - Phase 3: Scraping ${uniqueLinks.slice(0, 8).length} most relevant sites.`);
-    const scrapingPromises = uniqueLinks.slice(0, 8).map(async (link) => {
+    console.log(`Deep Research Pipeline - Phase 3: Scraping ${uniqueLinks.slice(0, 10).length} most relevant sites.`);
+    const scrapingPromises = uniqueLinks.slice(0, 10).map(async (link) => {
          const item = allItems.find(i => i.link === link);
          const content = await scrapeUrl(link);
          return {

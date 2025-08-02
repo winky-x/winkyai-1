@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { ChatSession, AIMode } from "@/lib/types";
+import type { ChatSession, AIMode, Message } from "@/lib/types";
 import Image from "next/image";
 import { FilePreview } from "./file-preview";
 import useVisualViewportResize from "@/hooks/use-visual-viewport-resize";
@@ -494,6 +494,7 @@ export function ChatView({
     onUncensoredModeChange,
   };
   
+  const isDeepResearchActive = activeChat?.messages.some(m => m.aiMode === 'deep-research' && m.state !== 'complete');
 
   return (
     <div 
@@ -525,7 +526,7 @@ export function ChatView({
                     onRegenerate={handleRegenerate}
                 />
             ))}
-             {isGenerating && (
+             {isGenerating && !isDeepResearchActive && (
                 <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}} onSpeak={() => {}} onRegenerate={() => {}}>
                     <div className="flex items-center justify-center gap-1.5 h-6">
                         <div className="waveform-bar"></div>

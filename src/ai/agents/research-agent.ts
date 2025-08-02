@@ -43,7 +43,7 @@ export async function scrapeUrl(url: string): Promise<string> {
         const $ = cheerio.load(html);
         
         // Remove common non-content elements
-        $('script, style, nav, footer, header, aside, .noprint, form, input, button, .sidebar, #sidebar, .footer, #footer').remove();
+        $('script, style, nav, footer, header, aside, .noprint, form, input, button, .sidebar, #sidebar, .footer, #footer, .ad, .advertisement').remove();
         
         // Try to find the main content, fall back to body
         const mainContent = $('main').text() || $('#main').text() || $('.main').text() || $('article').text() || $('body').text();
@@ -136,6 +136,8 @@ Generate a list of queries that cover different angles:
 - A query for criticisms or alternative viewpoints.
 - A query for key people or organizations involved.
 - A query for future implications or predictions.
+- A query for statistical data or reports.
+- A query for expert opinions or interviews.
 
 Return ONLY the JSON object with the "queries" array.`,
         output: {
@@ -155,7 +157,7 @@ export const synthesisAgentPrompt = (query: string, searchResults: string) => `Y
 2.  **Synthesize, Don't Hallucinate**: Weave the information from the provided search results into a compelling and factual narrative. Prioritize the 'content' field from each source. Do not invent facts. Your value is in connecting ideas, identifying themes, and presenting a multi-faceted view. Use your own intelligence to reason about the information provided and draw conclusions, but ground your statements in the provided evidence.
 3.  **Masterful Formatting & Citing**:
     *   **Direct Answer First**: Start with a direct, concise summary that answers the user's core question. Use a horizontal rule (\`---\`) to separate it from the main body.
-    *   **Structure for Clarity**: Use multiple Markdown headings (\`###\`), bold text, lists, and **tables** to organize the information logically. Address different perspectives or themes in separate sections. The report should be long and thorough. Make the output easy to read and digest on both desktop and mobile.
+    *   **Structure for Clarity**: Use multiple Markdown headings (\`###\`), bold text, lists, and **tables** to organize the information logically. The report should be long and thorough, at least 800 words. Make the output easy to read and digest on both desktop and mobile.
     *   **Inline Citations**: When you use a fact or statistic from a source, cite it immediately using a small, pill-style link like this: \`[Source Name](link)\`.
     *   **End with Source Cards**: At the very end of your response, under a "### Sources" heading, create large, clickable cards for up to 3-4 of the most important sources. Format each card on a new line like this: \`[CARD: Title of Source](link_to_source.com)\`.
 4.  **Tone**: Confident, authoritative, and deeply knowledgeable. The tone of a world-class researcher.
