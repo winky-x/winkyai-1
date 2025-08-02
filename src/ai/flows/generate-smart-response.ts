@@ -264,7 +264,7 @@ const generateSmartResponseFlow = ai.defineFlow(
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
   const history = input.chatHistory.map(m => ({
     role: m.role as 'user' | 'assistant' | 'tool',
-    content: m.content || null,
+    content: m.contentForAI || m.content,
     ...(m.role === 'tool' && { tool_call_id: m.tool_call_id }),
   }));
 

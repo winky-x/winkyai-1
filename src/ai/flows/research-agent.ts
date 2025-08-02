@@ -62,21 +62,16 @@ export const researchAgentFlow = ai.defineFlow(
     const synthesisPromptText = synthesisAgentPrompt(query, JSON.stringify(scrapedData, null, 2));
 
      const { output } = await ai.generate({
-        model: 'tngtech/deepseek-r1t2-chimera:free' as any, // Cast because not a native google model
+        model: 'googleai/gemini-1.5-flash',
         prompt: synthesisPromptText,
          output: {
             schema: z.object({
                 report: z.string().describe("The final, comprehensive, and well-structured report synthesized from the provided research data.")
             })
-        },
-        config: {
-            custom: {
-                // This is a placeholder for where OpenRouter/custom model params would go
-            }
         }
     });
     
-    const report = output?.report || (typeof output === 'string' ? output as string : "Failed to generate report.");
+    const report = output?.report || "Failed to generate report.";
 
     console.log("Deep Research Pipeline - Complete");
 
