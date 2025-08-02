@@ -9,9 +9,9 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import type { AIMode, ResearchData } from '@/lib/types';
+import type { AIMode } from '@/lib/types';
 import { researchAgent } from '@/ai/flows/research-agent';
-import { googleSearchTool, synthesisAgentPrompt, ResearchAgentOutputSchema } from '@/ai/agents/research-agent';
+import { googleSearchTool, synthesisAgentPrompt, ResearchAgentOutputSchema, type ResearchAgentOutput } from '@/ai/agents/research-agent';
 
 
 // =================================================================================

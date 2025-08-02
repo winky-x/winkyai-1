@@ -109,13 +109,26 @@ export default function Home() {
     let currentChatId = activeChatId;
     let newChatCreated = false;
     let currentMessages: Message[] = [];
+    let placeholderId = '';
     
+    // Create or update chat with user message and placeholder
     if (!currentChatId) {
         const newChat: ChatSession = {
             id: crypto.randomUUID(),
             name: userInput.split(' ').slice(0, 5).join(' ') || file?.name || "New Chat",
             messages: [userMessage],
         };
+        if (finalAiMode === 'deep-research') {
+            placeholderId = crypto.randomUUID();
+            const placeholderMessage: Message = {
+                id: placeholderId,
+                role: "assistant",
+                content: '',
+                state: 'planning',
+                researchData: { plan: [], scrapedData: [], report: '' }
+            };
+            newChat.messages.push(placeholderMessage);
+        }
         setChats(prev => [newChat, ...prev]);
         setActiveChatId(newChat.id);
         currentChatId = newChat.id;
@@ -124,26 +137,24 @@ export default function Home() {
     } else {
         setChats(prev => prev.map(chat => {
             if (chat.id === currentChatId) {
-                const updatedChat = {...chat, messages: [...chat.messages, userMessage]};
+                const updatedMessages = [...chat.messages, userMessage];
+                if (finalAiMode === 'deep-research') {
+                    placeholderId = crypto.randomUUID();
+                    const placeholderMessage: Message = {
+                        id: placeholderId,
+                        role: "assistant",
+                        content: '',
+                        state: 'planning',
+                        researchData: { plan: [], scrapedData: [], report: '' }
+                    };
+                    updatedMessages.push(placeholderMessage);
+                }
+                const updatedChat = {...chat, messages: updatedMessages};
                 currentMessages = updatedChat.messages;
                 return updatedChat;
             }
             return chat;
         }));
-    }
-
-    if (finalAiMode === 'deep-research') {
-        const placeholderId = crypto.randomUUID();
-        const placeholderMessage: Message = {
-            id: placeholderId,
-            role: "assistant",
-            content: '',
-            state: 'planning',
-            researchData: { plan: [], scrapedData: [], report: '' }
-        };
-         setChats(prev => prev.map(chat => 
-            chat.id === currentChatId ? {...chat, messages: [...chat.messages, placeholderMessage]} : chat
-        ));
     }
 
 
@@ -173,10 +184,11 @@ export default function Home() {
       
       setChats(prev => prev.map(chat => {
            if (chat.id === currentChatId) {
+                // If deep research, replace the placeholder, otherwise just add the new message.
                 const messages = finalAiMode === 'deep-research' 
-                    ? chat.messages.filter(m => m.state !== 'planning')
-                    : chat.messages;
-                return {...chat, messages: [...messages, assistantMessage]};
+                    ? chat.messages.map(m => m.id === placeholderId ? assistantMessage : m)
+                    : [...chat.messages, assistantMessage];
+                return {...chat, messages };
            }
            return chat;
       }));
@@ -193,10 +205,10 @@ export default function Home() {
         description: "There was a problem generating a response. Please try again.",
       });
       
-      // Rollback the user message on error
+      // Rollback the user message and placeholder on error
       setChats(prev => prev.map(chat => 
         chat.id === currentChatId 
-            ? {...chat, messages: chat.messages.filter(msg => msg.id !== userMessage.id)} 
+            ? {...chat, messages: chat.messages.filter(msg => msg.id !== userMessage.id && msg.id !== placeholderId)} 
             : chat
       ));
       if (newChatCreated) {
@@ -207,7 +219,7 @@ export default function Home() {
     } finally {
       setIsGenerating(false);
     }
-  }, [activeChatId, speak, speakMode, toast, isCodeMode, isUncensoredMode, chats]);
+  }, [activeChatId, speak, speakMode, toast, isCodeMode, isUncensoredMode]);
 
   // Load chats from localStorage on initial render
   useEffect(() => {
@@ -301,5 +313,3 @@ export default function Home() {
     </main>
   );
 }
-
-    
