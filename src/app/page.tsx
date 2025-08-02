@@ -108,53 +108,52 @@ export default function Home() {
     let currentChatId = activeChatId;
     let newChatCreated = false;
     let currentMessages: Message[] = [];
-    let placeholderId = crypto.randomUUID(); // Always generate a placeholder ID
+    const placeholderId = crypto.randomUUID();
     
-    // Create or update chat with user message and placeholder
-    if (!currentChatId) {
-        const newChat: ChatSession = {
-            id: crypto.randomUUID(),
-            name: userInput.split(' ').slice(0, 5).join(' ') || file?.name || "New Chat",
-            messages: [userMessage],
-        };
-         // Add placeholder for deep research
-        if (finalAiMode === 'deep-research') {
-            const placeholderMessage: Message = {
-                id: placeholderId,
-                role: "assistant",
-                content: '',
-                state: 'planning',
-                researchData: { plan: [], scrapedData: [], report: '' }
+    setChats(prev => {
+        if (!activeChatId) {
+            const newChat: ChatSession = {
+                id: crypto.randomUUID(),
+                name: userInput.split(' ').slice(0, 5).join(' ') || file?.name || "New Chat",
+                messages: [userMessage],
             };
-            newChat.messages.push(placeholderMessage);
-        }
-        setChats(prev => [newChat, ...prev]);
-        setActiveChatId(newChat.id);
-        currentChatId = newChat.id;
-        newChatCreated = true;
-        currentMessages = newChat.messages;
-    } else {
-        setChats(prev => prev.map(chat => {
-            if (chat.id === currentChatId) {
-                const updatedMessages = [...chat.messages, userMessage];
-                // Add placeholder for deep research
-                if (finalAiMode === 'deep-research') {
-                    const placeholderMessage: Message = {
-                        id: placeholderId,
-                        role: "assistant",
-                        content: '',
-                        state: 'planning',
-                        researchData: { plan: [], scrapedData: [], report: '' }
-                    };
-                    updatedMessages.push(placeholderMessage);
-                }
-                const updatedChat = {...chat, messages: updatedMessages};
-                currentMessages = updatedChat.messages;
-                return updatedChat;
+            if (finalAiMode === 'deep-research') {
+                const placeholderMessage: Message = {
+                    id: placeholderId,
+                    role: "assistant",
+                    content: '',
+                    state: 'planning',
+                    researchData: { plan: [], scrapedData: [], report: '' }
+                };
+                newChat.messages.push(placeholderMessage);
             }
-            return chat;
-        }));
-    }
+            setActiveChatId(newChat.id);
+            currentChatId = newChat.id;
+            newChatCreated = true;
+            currentMessages = newChat.messages;
+            return [newChat, ...prev];
+        } else {
+            return prev.map(chat => {
+                if (chat.id === activeChatId) {
+                    const updatedMessages = [...chat.messages, userMessage];
+                     if (finalAiMode === 'deep-research') {
+                        const placeholderMessage: Message = {
+                            id: placeholderId,
+                            role: "assistant",
+                            content: '',
+                            state: 'planning',
+                            researchData: { plan: [], scrapedData: [], report: '' }
+                        };
+                        updatedMessages.push(placeholderMessage);
+                    }
+                    const updatedChat = {...chat, messages: updatedMessages};
+                    currentMessages = updatedChat.messages;
+                    return updatedChat;
+                }
+                return chat;
+            });
+        }
+    });
 
 
     try {
@@ -177,13 +176,12 @@ export default function Home() {
         id: crypto.randomUUID(),
         role: "assistant",
         content: responseContent,
-        researchData: response.researchData, // The full data with plan, scrapes, and report
+        researchData: response.researchData,
         state: 'complete',
       };
       
       setChats(prev => prev.map(chat => {
            if (chat.id === currentChatId) {
-                // If deep research, replace the placeholder, otherwise just add the new message.
                 const messages = finalAiMode === 'deep-research' 
                     ? chat.messages.map(m => m.id === placeholderId ? assistantMessage : m)
                     : [...chat.messages, assistantMessage];

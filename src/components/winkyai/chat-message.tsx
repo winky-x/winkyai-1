@@ -32,7 +32,6 @@ const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => voi
 
 const SourceCard = ({ href, children }: { href: string, children: React.ReactNode[] }) => {
     const title = children[0]?.toString() || 'Source';
-    // A real implementation would fetch metadata for a richer card
     return (
         <Link href={href} target="_blank" rel="noopener noreferrer" className="not-prose block my-2 border rounded-lg hover:bg-muted/50 transition-colors">
             <div className="p-4 flex items-center gap-4">
