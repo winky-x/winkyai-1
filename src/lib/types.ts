@@ -2,6 +2,17 @@
 
 export type AIMode = 'deep-research' | 'search' | 'code' | 'uncensored' | 'vision';
 
+export type ResearchData = {
+    plan: string[];
+    scrapedData: {
+        title: string;
+        link: string;
+        content: string;
+        image?: string;
+    }[];
+    report: string;
+};
+
 export type Message = {
   id: string;
   role: "user" | "assistant" | "system" | "tool";
@@ -10,6 +21,8 @@ export type Message = {
   file?: { data: string; type: string; name: string };
   aiMode?: AIMode;
   tool_call_id?: string;
+  state?: 'planning' | 'in-progress' | 'complete';
+  researchData?: ResearchData;
 };
 
 export type ChatSession = {

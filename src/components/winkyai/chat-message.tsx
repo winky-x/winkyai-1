@@ -11,6 +11,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import Link from "next/link";
 import { Badge } from "../ui/badge";
+import { ResearchInProgress } from "./research-in-progress";
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
@@ -48,7 +49,7 @@ const SourceCard = ({ href, children }: { href: string, children: React.ReactNod
 
 
 export function ChatMessage({ message, children, onSpeak, onRegenerate }: { message: Message, children?: React.ReactNode, onSpeak: () => void, onRegenerate: () => void }) {
-  const { role, content, file } = message;
+  const { role, content, file, state, researchData } = message;
   const isUser = role === 'user';
   const { toast } = useToast();
 
@@ -96,6 +97,42 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
     );
   };
 
+  const renderContent = () => {
+    if (state === 'planning') {
+        return <ResearchInProgress />;
+    }
+    if (children) {
+        return <div>{children}</div>;
+    }
+    return (
+         <div className="prose dark:prose-invert prose-p:whitespace-pre-wrap prose-p:leading-relaxed prose-p:my-2 prose-h1:text-2xl prose-h1:font-bold prose-h1:my-4 prose-h2:text-xl prose-h2:font-bold prose-h2:my-3 prose-h3:text-lg prose-h3:font-bold prose-h3:my-2">
+            <ReactMarkdown
+                components={{
+                    table: ({node, ...props}) => <div className="not-prose"><Table className="my-4" {...props} /></div>,
+                    thead: ({node, ...props}) => <TableHeader {...props} />,
+                    tbody: ({node, ...props}) => <TableBody {...props} />,
+                    tr: ({node, ...props}) => <TableRow {...props} />,
+                    th: ({node, ...props}) => <TableHead {...props} />,
+                    td: ({node, ...props}) => <TableCell {...props} />,
+                    code: CodeBlock,
+                    a: ({ node, ...props }) => {
+                        if (props.children?.[0]?.toString().startsWith('CARD:')) {
+                            const title = props.children[0].toString().substring(5);
+                            return <SourceCard href={props.href!} children={[title]} />;
+                        }
+                        if(props.href && typeof window !== 'undefined' && props.href.startsWith(window.location.origin)) {
+                                return <Link href={props.href}>{props.children}</Link>
+                        }
+                        return <Badge asChild variant="secondary" className="not-prose"><a {...props} target="_blank" rel="noopener noreferrer">{props.children}</a></Badge>
+                    }
+                }}
+            >
+                {content}
+            </ReactMarkdown>
+        </div>
+    )
+  }
+
 
   return (
     <div
@@ -115,36 +152,8 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                         <FilePreview file={file} />
                     </div>
                 )}
-                {children ? (
-                     <div>{children}</div>
-                ) : (
-                    <div className="prose dark:prose-invert prose-p:whitespace-pre-wrap prose-p:leading-relaxed prose-p:my-2 prose-h1:text-2xl prose-h1:font-bold prose-h1:my-4 prose-h2:text-xl prose-h2:font-bold prose-h2:my-3 prose-h3:text-lg prose-h3:font-bold prose-h3:my-2">
-                        <ReactMarkdown
-                            components={{
-                                table: ({node, ...props}) => <div className="not-prose"><Table className="my-4" {...props} /></div>,
-                                thead: ({node, ...props}) => <TableHeader {...props} />,
-                                tbody: ({node, ...props}) => <TableBody {...props} />,
-                                tr: ({node, ...props}) => <TableRow {...props} />,
-                                th: ({node, ...props}) => <TableHead {...props} />,
-                                td: ({node, ...props}) => <TableCell {...props} />,
-                                code: CodeBlock,
-                                a: ({ node, ...props }) => {
-                                    if (props.children?.[0]?.toString().startsWith('CARD:')) {
-                                        const title = props.children[0].toString().substring(5);
-                                        return <SourceCard href={props.href!} children={[title]} />;
-                                    }
-                                    if(props.href && typeof window !== 'undefined' && props.href.startsWith(window.location.origin)) {
-                                         return <Link href={props.href}>{props.children}</Link>
-                                    }
-                                    return <Badge asChild variant="secondary" className="not-prose"><a {...props} target="_blank" rel="noopener noreferrer">{props.children}</a></Badge>
-                                }
-                            }}
-                        >
-                            {content}
-                        </ReactMarkdown>
-                    </div>
-                )}
-                 {!isUser && content && (
+                {renderContent()}
+                 {!isUser && content && state !== 'planning' && (
                     <MessageActionBar onCopy={() => handleCopy(content)} onRegenerate={onRegenerate} onSpeak={onSpeak} />
                 )}
             </div>
@@ -152,4 +161,3 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
     </div>
   );
 }
-

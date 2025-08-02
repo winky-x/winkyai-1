@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import type { ChatSession, Message, AIMode } from "@/lib/types";
+import type { ChatSession, Message, AIMode, ResearchData } from "@/lib/types";
 import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
 import { useToast } from "@/hooks/use-toast";
@@ -132,6 +132,20 @@ export default function Home() {
         }));
     }
 
+    // For deep research, add a placeholder message first
+    if (finalAiMode === 'deep-research') {
+        const researchMessage: Message = {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: '',
+            state: 'planning', // Initial state
+        };
+        setChats(prev => prev.map(chat => 
+            chat.id === currentChatId ? {...chat, messages: [...chat.messages, researchMessage]} : chat
+        ));
+    }
+
+
     try {
       const chatHistoryForApi = (currentMessages.slice(0, -1) || []).map(m => ({
           role: m.role as 'user' | 'assistant' | 'system' | 'tool',
@@ -147,16 +161,38 @@ export default function Home() {
       });
       const responseContent = response.smartResponse;
       
-      const assistantMessage: Message = {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: responseContent,
-      };
-      
-      setChats(prev => prev.map(chat => 
-          chat.id === currentChatId ? {...chat, messages: [...chat.messages, assistantMessage]} : chat
-      ));
+      let assistantMessage: Message;
 
+      if (finalAiMode === 'deep-research' && response.researchData) {
+        // Find the placeholder and update it with the final data
+         setChats(prev => prev.map(chat => {
+            if (chat.id === currentChatId) {
+                const newMessages = chat.messages.map(m => {
+                    if (m.state === 'planning') {
+                         return {
+                            ...m,
+                            state: 'complete',
+                            content: responseContent,
+                            researchData: response.researchData,
+                        };
+                    }
+                    return m;
+                })
+                return {...chat, messages: newMessages};
+            }
+            return chat;
+        }));
+      } else {
+        assistantMessage = {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: responseContent,
+        };
+         setChats(prev => prev.map(chat => 
+            chat.id === currentChatId ? {...chat, messages: [...chat.messages, assistantMessage]} : chat
+        ));
+      }
+      
       if (speakMode) {
         await speak(responseContent);
       }
@@ -276,5 +312,3 @@ export default function Home() {
     </main>
   );
 }
-
-    
