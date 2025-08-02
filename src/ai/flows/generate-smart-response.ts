@@ -10,8 +10,8 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 import type { AIMode } from '@/lib/types';
-import { researchAgent } from '@/ai/flows/research-agent';
-import { googleSearchTool, ResearchAgentOutputSchema, type ResearchAgentOutput } from '@/ai/agents/research-agent';
+import { researchAgent, type ResearchAgentOutput } from '@/ai/flows/research-agent';
+import { googleSearchTool, ResearchAgentOutputSchema, synthesisAgentPrompt } from '@/ai/agents/research-agent';
 
 
 // =================================================================================
@@ -222,13 +222,33 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
         if (toolCall.function.name === 'googleSearch') {
             const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
             // When continuing the conversation, don't re-add the system prompt.
-            const newMessages = [...messages, response.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
+            const newMessages = [...messages.slice(1), response.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
             // Continue the conversation with the tool result
             return await fetchWithFallback(modelsToTry, newMessages, []);
         }
     }
     
     return response;
+}
+
+async function runDeepResearch(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
+    const { voiceTranscription } = input;
+    
+    // Phase 1 & 2: Planning and Parallel Searching/Scraping
+    const researchResult = await researchAgent({ query: voiceTranscription });
+
+    // Phase 3: Synthesis with DeepSeek
+    const synthesisPrompt = synthesisAgentPrompt(voiceTranscription, JSON.stringify(researchResult.scrapedData, null, 2));
+    
+    const messages = [{ role: 'user', content: synthesisPrompt }];
+    const modelsToTry = getBestModelForTask(voiceTranscription, 'deep-research');
+    
+    const report = await fetchWithFallback(modelsToTry, messages, []);
+
+    return {
+        smartResponse: report,
+        researchData: { ...researchResult, report: report } // Also include the report in researchData for consistency
+    };
 }
 
 
@@ -241,21 +261,13 @@ const generateSmartResponseFlow = ai.defineFlow(
   async (input) => {
     const { aiMode, voiceTranscription } = input;
 
-    let responseContent: string = "";
-    let researchData: ResearchAgentOutput | undefined = undefined;
-
-
     if (aiMode === 'deep-research') {
-        const researchResult = await researchAgent({ query: voiceTranscription });
-        responseContent = researchResult.report;
-        researchData = researchResult;
-    } else {
-        responseContent = await runStandardGeneration(input);
-    }
+        return runDeepResearch(input);
+    } 
     
+    const responseContent = await runStandardGeneration(input);
     return {
       smartResponse: responseContent || "I apologize, but I was unable to generate a response.",
-      researchData: researchData
     };
   }
 );
@@ -264,7 +276,7 @@ const generateSmartResponseFlow = ai.defineFlow(
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
   const history = input.chatHistory.map(m => ({
     role: m.role as 'user' | 'assistant' | 'tool',
-    content: m.contentForAI || m.content,
+    content: m.content || '',
     ...(m.role === 'tool' && { tool_call_id: m.tool_call_id }),
   }));
 
