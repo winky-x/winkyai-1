@@ -316,37 +316,38 @@ function getSystemPrompt(aiMode: AIMode | null, ultraMode: boolean): string {
 }
 
 async function runDeepResearch(voiceTranscription: string): Promise<string> {
-    console.log("Running Deep Research Pipeline...");
-    // 1. Planning Agent: Decompose query
+    console.log("Running Deep Research Pipeline - Phase 2: Orchestration");
+
+    // 1. Lead Agent: Decompose query into a research plan
+    console.log("Step 1: Planning Agent generating sub-queries...");
     const plan = await researchPlannerAgent({ originalQuery: voiceTranscription });
     const searchQueries = plan.queries;
-    console.log("Generated research plan:", searchQueries);
+    console.log(`Plan generated with ${searchQueries.length} parallel queries.`);
 
-    // 2. Parallel Search Agents: Execute searches
+    // 2. Parallel Worker Agents: Execute searches concurrently
+    console.log("Step 2: Executing parallel searches...");
     const searchPromises = searchQueries.map(query => googleSearchTool({ query }));
     const searchResultsRaw = await Promise.all(searchPromises);
     console.log(`Completed ${searchResultsRaw.length} parallel searches.`);
 
-    // 3. Synthesizer Agent: Generate final report
+    // 3. Lead Synthesis Agent: Use a long-context model to generate the final report
+    console.log("Step 3: Synthesizing results with long-context model...");
     const synthesisPrompt = `
 Here is the user's original query: "${voiceTranscription}"
 
-Here are the aggregated results from multiple, parallel searches. Please synthesize them into a comprehensive report.
+Here are the aggregated, raw results from multiple, parallel searches conducted by worker agents. Your task is to act as the Lead Synthesis Agent.
+Analyze all of the following JSON data. Weave the information together into a single, comprehensive, and well-structured report. Do not simply list the search results. Synthesize them.
 
 ${JSON.stringify(searchResultsRaw, null, 2)}
 `;
 
     const systemPrompt = getSystemPrompt('deep-research', true);
-    const messages = [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: synthesisPrompt },
-    ];
     
-    // Using a powerful model directly for synthesis
+    // Using a powerful, long-context model directly for the synthesis step is key for Phase 2.
     const { output } = await ai.generate({
-        model: 'googleai/gemini-1.5-flash',
-        prompt: messages.find(m => m.role === 'user')?.content || "",
-        history: [{role: 'user', content: ""}, {role: 'model', content: messages.find(m => m.role === 'system')?.content || ""}],
+        model: 'googleai/gemini-1.5-flash', // Chosen for its large context window and synthesis capabilities
+        system: systemPrompt,
+        prompt: synthesisPrompt,
         config: {
             safetySettings: [
                 { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
@@ -356,8 +357,9 @@ ${JSON.stringify(searchResultsRaw, null, 2)}
             ],
         },
     });
+    console.log("Step 4: Synthesis complete.");
 
-    return output?.text || "I apologize, but I was unable to synthesize a research report.";
+    return output?.text || "I apologize, but I was unable to synthesize a research report from the gathered data.";
 }
 
 async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, chatHistory }: GenerateSmartResponseInput): Promise<string> {
@@ -374,7 +376,7 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
         type: 'function',
         function: {
             name: 'googleSearch',
-            description: googleSearchTool.description,
+            description: 'This tool uses Google to find real-time information and then scrapes the content of the most relevant web pages. Use it for "search" or "deep research" requests that require detailed, up-to-date information.',
             parameters: googleSearchToolInputSchema,
         }
     };
