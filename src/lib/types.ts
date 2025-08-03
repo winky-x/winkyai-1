@@ -1,6 +1,11 @@
 
 export type AIMode = 'deep-research' | 'search' | 'code' | 'uncensored' | 'vision';
 
+export type ModelUsage = {
+    modelUsed: string;
+    failedModels: string[];
+}
+
 export type ResearchData = {
     plan: string[];
     scrapedData: {
@@ -10,6 +15,7 @@ export type ResearchData = {
         image?: string;
     }[];
     report: string;
+    modelUsage?: ModelUsage;
 };
 
 export type Message = {
@@ -22,6 +28,7 @@ export type Message = {
   tool_call_id?: string;
   state?: 'planning' | 'in-progress' | 'complete';
   researchData?: Partial<ResearchData>; // Can be partial during the process
+  modelUsage?: ModelUsage;
 };
 
 export type ChatSession = {

@@ -2,9 +2,9 @@
 import { cn } from "@/lib/utils";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "../ui/button";
-import { Copy, RefreshCw, Speaker, ExternalLink } from "lucide-react";
+import { Copy, RefreshCw, Speaker, ExternalLink, Cpu, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { Message } from "@/lib/types";
+import type { Message, ModelUsage } from "@/lib/types";
 import { FilePreview } from "./file-preview";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -13,6 +13,7 @@ import Link from "next/link";
 import { Badge } from "../ui/badge";
 import { ResearchInProgress } from "./research-in-progress";
 import remarkGfm from 'remark-gfm';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
@@ -47,9 +48,44 @@ const SourceCard = ({ href, children }: { href: string, children: React.ReactNod
     )
 }
 
+const DebugFooter = ({ modelUsage }: { modelUsage: ModelUsage }) => {
+    if (!modelUsage) return null;
+
+    return (
+        <TooltipProvider>
+            <div className="mt-4 pt-2 border-t border-dashed text-xs text-muted-foreground">
+                <div className="flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-green-500" />
+                    <span>Model Used: <span className="font-semibold text-foreground">{modelUsage.modelUsed}</span></span>
+                </div>
+                {modelUsage.failedModels && modelUsage.failedModels.length > 0 && (
+                     <div className="flex items-center gap-2 mt-1">
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <div className="flex items-center gap-2">
+                                    <AlertTriangle className="w-4 h-4 text-amber-500" />
+                                    <span>{modelUsage.failedModels.length} model(s) failed.</span>
+                                </div>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" align="start">
+                                <div className="p-1">
+                                    <p className="font-semibold">Failed Models:</p>
+                                    <ul className="list-disc list-inside">
+                                        {modelUsage.failedModels.map(m => <li key={m}>{m}</li>)}
+                                    </ul>
+                                </div>
+                            </TooltipContent>
+                        </Tooltip>
+                    </div>
+                )}
+            </div>
+        </TooltipProvider>
+    )
+}
+
 
 export function ChatMessage({ message, children, onSpeak, onRegenerate }: { message: Message, children?: React.ReactNode, onSpeak: () => void, onRegenerate: () => void }) {
-  const { role, content, file, state, researchData } = message;
+  const { role, content, file, state, researchData, modelUsage } = message;
   const isUser = role === 'user';
   const { toast } = useToast();
 
@@ -99,7 +135,7 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
 
   const renderContent = () => {
     // Show ResearchInProgress if the state is planning or if the report isn't generated yet
-    if (state === 'planning' || (state === 'complete' && researchData && !researchData.report)) {
+    if (state === 'planning' || (state === 'in-progress' && researchData)) {
         return <ResearchInProgress researchData={researchData} />;
     }
     if (children) {
@@ -158,8 +194,11 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                     </div>
                 )}
                 {renderContent()}
-                 {!isUser && content && state !== 'planning' && (
+                 {!isUser && content && state !== 'planning' && state !== 'in-progress' && (
                     <MessageActionBar onCopy={() => handleCopy(content)} onRegenerate={onRegenerate} onSpeak={onSpeak} />
+                )}
+                {!isUser && state === 'complete' && modelUsage && (
+                    <DebugFooter modelUsage={modelUsage} />
                 )}
             </div>
         </div>

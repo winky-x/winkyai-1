@@ -167,14 +167,13 @@ export default function Home() {
           chatHistory: chatHistoryForApi,
           aiMode: finalAiMode,
       });
-
-      const responseContent = response.smartResponse;
       
       const assistantMessage: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: responseContent,
+        content: response.smartResponse,
         researchData: response.researchData,
+        modelUsage: response.modelUsage,
         state: 'complete',
       };
       
@@ -186,8 +185,8 @@ export default function Home() {
            return chat;
       }));
       
-      if (speakMode && responseContent) {
-        await speak(responseContent);
+      if (speakMode && response.smartResponse) {
+        await speak(response.smartResponse);
       }
 
     } catch (error) {

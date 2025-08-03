@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -9,7 +8,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import type { AIMode, Message } from '@/lib/types';
+import type { AIMode, Message, ModelUsage } from '@/lib/types';
 import { researchAgent } from '@/ai/flows/research-agent';
 import { 
     googleSearchTool, 
@@ -43,6 +42,7 @@ const GenerateSmartResponseInputSchema = z.object({
     tool_call_id: z.string().optional(),
     state: z.string().optional(),
     researchData: z.optional(z.any()),
+    modelUsage: z.optional(z.any()),
   })).describe('The past conversation history.'),
 });
 export type GenerateSmartResponseInput = z.infer<typeof GenerateSmartResponseInputSchema>;
@@ -50,6 +50,10 @@ export type GenerateSmartResponseInput = z.infer<typeof GenerateSmartResponseInp
 const GenerateSmartResponseOutputSchema = z.object({
   smartResponse: z.string().describe('The generated smart response.'),
   researchData: z.optional(ResearchAgentOutputSchema),
+  modelUsage: z.optional(z.object({
+    modelUsed: z.string(),
+    failedModels: z.array(z.string()),
+  }))
 });
 export type GenerateSmartResponseOutput = z.infer<typeof GenerateSmartResponseOutputSchema>;
 
@@ -58,7 +62,7 @@ export type GenerateSmartResponseOutput = z.infer<typeof GenerateSmartResponseOu
 // Model Selection and API Calls
 // =================================================================================
 
-async function callGemini(messages: any[], tools: any[]): Promise<any> {
+async function callGemini(messages: any[], tools: any[]): Promise<{ response: any; modelUsed: string; failedModels: string[] }> {
     try {
         const geminiMessages = messages
             .filter(msg => msg.role !== 'system')
@@ -85,13 +89,13 @@ async function callGemini(messages: any[], tools: any[]): Promise<any> {
         });
         
         if (output?.toolCalls && output.toolCalls.length > 0) {
-            return { choices: [{ message: { tool_calls: output.toolCalls.map(tc => ({ function: { name: tc.name, arguments: JSON.stringify(tc.args) } })) } }] };
+            return { response: { choices: [{ message: { tool_calls: output.toolCalls.map(tc => ({ function: { name: tc.name, arguments: JSON.stringify(tc.args) } })) } }] }, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [] };
         }
-        return output?.text || "I apologize, but I couldn't generate a response. Please try again.";
+        return { response: output?.text || "I apologize, but I couldn't generate a response. Please try again.", modelUsed: 'googleai/gemini-1.5-flash', failedModels: [] };
 
     } catch (error) {
         console.error("Gemini fallback failed:", error);
-        return "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.";
+        throw new Error("Gemini fallback failed.");
     }
 }
 
@@ -116,67 +120,18 @@ function getSystemPrompt(aiMode: AIMode | null, ultraMode: boolean): string {
     return `You are WinkyX, a helpful and charismatic AI assistant. Your replies should be warm, helpful, and detailed, with a touch of charm. You must use the googleSearch tool when you need to find up-to-date information or the user is asking for research.`;
 }
 
-function cleanHistoryForApi(chatHistory: Message[]) {
-    const history = chatHistory.map(m => {
-        // Start with a base object
-        const message: any = {
-            role: m.role,
-            content: m.contentForAI || m.content || "",
-        };
-
-        // If the original message had tool_calls, re-attach them in the expected format.
-        // This is a bit of a workaround because the client doesn't store tool_calls directly.
-        // The presence of a `tool_call_id` on a 'tool' role message implies the preceding 'assistant' message had tool_calls.
-        // Let's find the assistant message that triggered this tool call.
-        if (m.role === 'tool' && m.tool_call_id) {
-            // Find the assistant message that made the call
-            const assistantMessage = chatHistory.find(
-                (msg) => msg.role === 'assistant' && msg.content.includes(m.tool_call_id!)
-            );
-            // This part is tricky because we don't store the original tool_calls object.
-            // For now, we pass the tool role and its content.
-            message.tool_call_id = m.tool_call_id;
-        }
-
-        return message;
-    });
-
-    // The API expects a specific sequence: user -> assistant (with tool_calls) -> tool.
-    // Let's try to reconstruct this if we see a tool call response.
-    // The current history from the client can be a bit messy.
-    // Let's simplify and just pass the essential data.
-    return chatHistory.map(m => ({
-        role: m.role,
-        content: m.contentForAI || m.content || null, // OpenRouter can handle null content for tool calls
-        ...(m.tool_call_id && { tool_call_id: m.tool_call_id }),
-        // The assistant message that MAKES the call needs the tool_calls object.
-        // We don't have this from the client. Let's assume for now that passing the sequence is enough.
-        // If an assistant message's content contains 'tool_calls', it might be the one.
-        // This is getting complicated. Let's simplify.
-    }));
-}
-
-
-async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, chatHistory }: GenerateSmartResponseInput): Promise<string> {
+async function runStandardGeneration(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
+    const { voiceTranscription, ultraMode, aiMode, chatHistory } = input;
     const systemPrompt = getSystemPrompt(aiMode, ultraMode);
     
-    // Convert the Message[] to the format expected by the APIs
-    const apiHistory = chatHistory.map(m => {
-        const base: any = {
-            role: m.role,
-            content: m.contentForAI || m.content || ""
-        };
-        if (m.role === 'tool' && m.tool_call_id) {
-            base.tool_call_id = m.tool_call_id;
-        }
-        return base;
-    });
+    // Trim history to prevent token limit issues
+    const safeHistory = chatHistory.slice(-10);
 
     let messages = [
         { role: 'system', content: systemPrompt },
-        ...apiHistory,
+        ...safeHistory.map(m => ({ role: m.role, content: m.contentForAI || m.content || "", tool_calls: (m as any).tool_calls })),
         { role: 'user', content: voiceTranscription },
-    ];
+    ].filter(m => m.content || m.tool_calls); // Ensure no null/undefined content is sent
     
     const modelsToTry = getBestModelForTask(voiceTranscription, aiMode);
     
@@ -191,14 +146,16 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
     
     const tools = (aiMode === 'search' || !aiMode) ? [openRouterToolFormat] : [];
     
-    let response;
+    let responseResult;
     try {
-        response = await fetchWithFallback(modelsToTry, messages, tools);
+        responseResult = await fetchWithFallback(modelsToTry, messages, tools);
     } catch (e) {
         console.warn("OpenRouter failed, falling back to Gemini");
-        response = await callGemini(messages, tools);
+        responseResult = await callGemini(messages, tools);
     }
 
+    let { response, modelUsed, failedModels } = responseResult;
+    const modelUsage: ModelUsage = { modelUsed, failedModels };
 
     // Handle tool calls if the response is an object
     if (typeof response === 'object' && response?.choices?.[0]?.message?.tool_calls) {
@@ -207,31 +164,31 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
             const toolArgs = JSON.parse(toolCall.function.arguments);
             const toolResult = await googleSearchTool({ query: toolArgs.query });
             
-            // Add the assistant's tool call message to history
+            // Add the assistant's tool call message and the tool's response to history
             messages.push(response.choices[0].message);
-            // Add the tool's response message
             messages.push({ role: 'tool', tool_call_id: toolCall.id, content: toolResult });
 
             // Continue the conversation with the tool result, without tools this time.
             try {
-                return await fetchWithFallback(modelsToTry, messages, []);
+                const followupResult = await fetchWithFallback(modelsToTry, messages, []);
+                return { smartResponse: followupResult.response, modelUsage: { modelUsed: followupResult.modelUsed, failedModels: followupResult.failedModels } };
             } catch (e) {
                 console.warn("OpenRouter followup failed, falling back to Gemini");
-                return await callGemini(messages, []);
+                const geminiFollowup = await callGemini(messages, []);
+                return { smartResponse: geminiFollowup.response, modelUsage: { modelUsed: geminiFollowup.modelUsed, failedModels: geminiFollowup.failedModels } };
             }
         }
     }
     
-    return response;
+    return { smartResponse: response, modelUsage };
 }
+
 
 async function runDeepResearch(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
     const { voiceTranscription } = input;
     
-    // Phase 1 & 2: Planning and Parallel Searching/Scraping
     const researchResult = await researchAgent({ query: voiceTranscription });
     
-    // Safety check for pipeline failure
     if (!researchResult || !researchResult.scrapedData) {
         console.error("Deep research agent returned no result or failed to scrape data.");
         return {
@@ -240,24 +197,27 @@ async function runDeepResearch(input: GenerateSmartResponseInput): Promise<Gener
         };
     }
 
-    // Phase 3: Synthesis with DeepSeek
     const synthesisPrompt = synthesisAgentPrompt(voiceTranscription, JSON.stringify(researchResult.scrapedData, null, 2));
     
     const messages = [{ role: 'user', content: synthesisPrompt }];
     const modelsToTry = getBestModelForTask(voiceTranscription, 'deep-research');
     
-    let report;
+    let report, modelUsage;
     try {
-        report = await fetchWithFallback(modelsToTry, messages, []);
+        const { response, modelUsed, failedModels } = await fetchWithFallback(modelsToTry, messages, []);
+        report = response;
+        modelUsage = { modelUsed, failedModels };
     } catch (e: any) {
         console.error("Deep research synthesis failed:", e.message);
         report = "I'm sorry, the final step of synthesizing the research failed. Please try again.";
+        modelUsage = { modelUsed: 'N/A', failedModels: modelsToTry };
     }
 
 
     return {
         smartResponse: report,
-        researchData: { ...researchResult, report: report } 
+        researchData: { ...researchResult, report: report },
+        modelUsage
     };
 }
 
@@ -277,12 +237,16 @@ const generateSmartResponseFlow = ai.defineFlow(
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
   const flowInput = { ...input };
   
-  if (input.aiMode === 'deep-research') {
-    return runDeepResearch(flowInput);
+  try {
+    if (input.aiMode === 'deep-research') {
+        return await runDeepResearch(flowInput);
+    }
+    return await runStandardGeneration(flowInput);
+  } catch (error: any) {
+    console.error(`[WinkyX Catastrophic Failure] All models failed. Error: ${error.message}`);
+    return {
+        smartResponse: "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.",
+        modelUsage: { modelUsed: "None", failedModels: getBestModelForTask(input.voiceTranscription, input.aiMode) }
+    };
   }
-
-  const responseContent = await runStandardGeneration(flowInput);
-  return {
-    smartResponse: responseContent || "I apologize, but I was unable to generate a response.",
-  };
 }

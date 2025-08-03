@@ -27,6 +27,10 @@ export const ResearchAgentOutputSchema = z.object({
     image: z.string().optional(),
   })).describe('The data scraped from the web.'),
   report: z.string().describe('The final synthesized report.'),
+  modelUsage: z.object({
+    modelUsed: z.string(),
+    failedModels: z.array(z.string()),
+  }).optional(),
 });
 export type ResearchAgentOutput = z.infer<typeof ResearchAgentOutputSchema>;
 
@@ -89,16 +93,19 @@ export const getBestModelForTask = (query: string, aiMode: AIMode | null): strin
     return MODELS.default;
 };
 
-export async function fetchWithFallback(models: string[], messages: any[], tools: any[]): Promise<any> {
+export async function fetchWithFallback(models: string[], messages: any[], tools: any[]): Promise<{ response: any; modelUsed: string; failedModels: string[] }> {
     const openRouterKeys = getOpenRouterKeys();
     if (openRouterKeys.length === 0) {
         throw new Error("No OpenRouter API keys found. Cannot proceed.");
     }
     
-    let lastError: any = null;
-
+    const failedModels: string[] = [];
+    
     for (const model of models) {
         const apiKey = openRouterKeys[Math.floor(Math.random() * openRouterKeys.length)];
+        const payload = { model, messages, tools: tools.length ? tools : undefined, stream: false };
+        console.log(`[WinkyX Debug] Attempting model: ${model}. Payload:`, JSON.stringify(payload, null, 2));
+
         try {
             const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                 method: "POST",
@@ -108,24 +115,26 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
                     "HTTP-Referer": "https://winky.ai",
                     "X-Title": "WinkyX"
                 },
-                body: JSON.stringify({ model, messages, tools: tools.length ? tools : undefined, stream: false }),
+                body: JSON.stringify(payload),
             });
 
-            if (response.ok) {
-                const data = await response.json();
-                 if (data.choices[0].message.tool_calls) {
-                    return data; 
-                }
-                return data.choices[0].message.content;
-
-            } else {
+            if (!response.ok) {
                 const errorBody = await response.text();
-                lastError = new Error(`OpenRouter request failed for model ${model} with status: ${response.status} - ${errorBody}`);
-                console.warn(lastError.message);
+                throw new Error(`API error: ${response.status} - ${errorBody}`);
             }
-        } catch (error) {
-            lastError = error;
-            console.warn(`Error calling OpenRouter model ${model}:`, error);
+
+            const data = await response.json();
+            console.log(`[WinkyX Debug] Success with model: ${model}`);
+            
+            const content = data.choices[0].message.tool_calls 
+                ? data // Return the full data object for tool calls
+                : data.choices[0].message.content;
+
+            return { response: content, modelUsed: model, failedModels };
+
+        } catch (error: any) {
+            console.warn(`[WinkyX Debug] Failed model: ${model}. Error:`, error.message);
+            failedModels.push(model);
         }
     }
     
@@ -217,8 +226,8 @@ Return ONLY the JSON object with the "queries" array.`;
     const modelsToTry = getBestModelForTask(originalQuery, 'deep-research');
     
     try {
-        const responseContent = await fetchWithFallback(modelsToTry, messages, []);
-        const parsedResponse = JSON.parse(responseContent);
+        const { response } = await fetchWithFallback(modelsToTry, messages, []);
+        const parsedResponse = JSON.parse(response);
         if (parsedResponse && Array.isArray(parsedResponse.queries)) {
             return { queries: parsedResponse.queries };
         }
