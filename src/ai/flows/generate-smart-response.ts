@@ -36,7 +36,9 @@ const GenerateSmartResponseInputSchema = z.object({
   chatHistory: z.array(z.object({
     role: z.enum(['user', 'assistant', 'system', 'tool']),
     content: z.string().nullable(),
+    contentForAI: z.string().optional().nullable(),
     tool_call_id: z.string().optional(),
+    state: z.string().optional(),
   })).describe('The past conversation history.'),
 });
 export type GenerateSmartResponseInput = z.infer<typeof GenerateSmartResponseInputSchema>;
@@ -147,7 +149,12 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
             // When continuing the conversation, don't re-add the system prompt.
             const newMessages = [...messages, response.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
             // Continue the conversation with the tool result
-            return await fetchWithFallback(modelsToTry, newMessages, []);
+            try {
+                return await fetchWithFallback(modelsToTry, newMessages, []);
+            } catch (e) {
+                console.warn("OpenRouter followup failed, falling back to Gemini");
+                return await callGemini(newMessages, []);
+            }
         }
     }
     
@@ -204,13 +211,11 @@ const generateSmartResponseFlow = ai.defineFlow(
 
 
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
-  const history = input.chatHistory.map(m => ({
+  const cleanHistory = input.chatHistory.map(m => ({
     role: m.role as 'user' | 'assistant' | 'tool',
-    content: m.contentForAI || m.content,
-    ...(m.role === 'tool' && { tool_call_id: m.tool_call_id }),
+    content: m.contentForAI || m.content || "",
+    ...(m.tool_call_id && { tool_call_id: m.tool_call_id }),
   }));
-
-  const cleanHistory = history.map(h => ({...h, role: h.role === 'model' ? 'assistant' : h.role}));
   
   const flowInput = { ...input, chatHistory: cleanHistory };
   
