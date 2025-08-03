@@ -62,7 +62,7 @@ export type GenerateSmartResponseOutput = z.infer<typeof GenerateSmartResponseOu
 // Model Selection and API Calls
 // =================================================================================
 
-async function callGemini(messages: any[], tools: any[]): Promise<{ response: any; modelUsed: string; failedModels: string[] }> {
+async function callGemini(messages: any[], tools: any[], stream = false): Promise<{ response: any; modelUsed: string; failedModels: string[]; stream?: ReadableStream }> {
     try {
         const geminiMessages = messages
             .filter(msg => msg.role !== 'system')
@@ -73,7 +73,7 @@ async function callGemini(messages: any[], tools: any[]): Promise<{ response: an
         
         const toolsForGemini = tools.map(t => ai.getTool(t.function.name)).filter(Boolean) as any[];
 
-        const { output } = await ai.generate({
+        const { stream: genkitStream, response: genkitResponse } = ai.generateStream({
             model: 'googleai/gemini-1.5-flash',
             prompt: messages.find(m => m.role === 'system')?.content || "You are WinkyX, a helpful AI assistant.",
             history: geminiMessages,
@@ -87,6 +87,23 @@ async function callGemini(messages: any[], tools: any[]): Promise<{ response: an
                 ],
               },
         });
+        
+        if (stream) {
+            const reader = genkitStream.getReader();
+            const webStream = new ReadableStream({
+              async pull(controller) {
+                const { done, value } = await reader.read();
+                if (done) {
+                  controller.close();
+                } else {
+                  controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ text: value.text })}\n\n`));
+                }
+              },
+            });
+            return { response: null, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [], stream: webStream };
+        }
+
+        const output = (await genkitResponse).output;
         
         if (output?.toolCalls && output.toolCalls.length > 0) {
             return { response: { choices: [{ message: { tool_calls: output.toolCalls.map(tc => ({ function: { name: tc.name, arguments: JSON.stringify(tc.args) } })) } }] }, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [] };
@@ -120,18 +137,41 @@ function getSystemPrompt(aiMode: AIMode | null, ultraMode: boolean): string {
     return `You are WinkyX, a helpful and charismatic AI assistant. Your replies should be warm, helpful, and detailed, with a touch of charm. You must use the googleSearch tool when you need to find up-to-date information or the user is asking for research.`;
 }
 
-async function runStandardGeneration(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
+function cleanHistoryForApi(chatHistory: Message[]): any[] {
+  return chatHistory.map(m => {
+    let message: any = {
+      role: m.role === 'assistant' ? 'assistant' : m.role, // OpenRouter uses 'assistant'
+      content: m.contentForAI || m.content || "",
+    };
+
+    // Correctly handle tool calls for the history
+    if (m.role === 'assistant' && (m as any).tool_calls) {
+        message.tool_calls = (m as any).tool_calls;
+        if (!message.content) {
+            delete message.content;
+        }
+    }
+    if (m.role === 'tool') {
+        message.tool_call_id = m.tool_call_id;
+    }
+
+    return message;
+  }).filter(Boolean); // Filter out any potential null/undefined messages
+}
+
+
+async function runStandardGeneration(input: GenerateSmartResponseInput, stream = false): Promise<{ response?: string; modelUsage: ModelUsage, stream?: ReadableStream }> {
     const { voiceTranscription, ultraMode, aiMode, chatHistory } = input;
     const systemPrompt = getSystemPrompt(aiMode, ultraMode);
     
-    // Trim history to prevent token limit issues
     const safeHistory = chatHistory.slice(-10);
+    const cleanedHistory = cleanHistoryForApi(safeHistory);
 
     let messages = [
         { role: 'system', content: systemPrompt },
-        ...safeHistory.map(m => ({ role: m.role, content: m.contentForAI || m.content || "", tool_calls: (m as any).tool_calls })),
+        ...cleanedHistory,
         { role: 'user', content: voiceTranscription },
-    ].filter(m => m.content || m.tool_calls); // Ensure no null/undefined content is sent
+    ].filter(m => m.content || m.tool_calls); 
     
     const modelsToTry = getBestModelForTask(voiceTranscription, aiMode);
     
@@ -148,39 +188,52 @@ async function runStandardGeneration(input: GenerateSmartResponseInput): Promise
     
     let responseResult;
     try {
-        responseResult = await fetchWithFallback(modelsToTry, messages, tools);
+        responseResult = await fetchWithFallback(modelsToTry, messages, tools, stream);
     } catch (e) {
         console.warn("OpenRouter failed, falling back to Gemini");
-        responseResult = await callGemini(messages, tools);
+        responseResult = await callGemini(messages, tools, stream);
     }
 
-    let { response, modelUsed, failedModels } = responseResult;
+    let { response, modelUsed, failedModels, stream: responseStream } = responseResult;
     const modelUsage: ModelUsage = { modelUsed, failedModels };
 
-    // Handle tool calls if the response is an object
+    if (responseStream) {
+        return { modelUsage, stream: responseStream };
+    }
+
     if (typeof response === 'object' && response?.choices?.[0]?.message?.tool_calls) {
         const toolCall = response.choices[0].message.tool_calls[0];
+
+        // This is a critical check to prevent crashes on null tool_calls
+        if (!toolCall) {
+             return { response: "The AI tried to use a tool but failed. Please try again.", modelUsage };
+        }
+
         if (toolCall.function.name === 'googleSearch') {
             const toolArgs = JSON.parse(toolCall.function.arguments);
             const toolResult = await googleSearchTool({ query: toolArgs.query });
             
-            // Add the assistant's tool call message and the tool's response to history
             messages.push(response.choices[0].message);
             messages.push({ role: 'tool', tool_call_id: toolCall.id, content: toolResult });
 
-            // Continue the conversation with the tool result, without tools this time.
             try {
-                const followupResult = await fetchWithFallback(modelsToTry, messages, []);
-                return { smartResponse: followupResult.response, modelUsage: { modelUsed: followupResult.modelUsed, failedModels: followupResult.failedModels } };
+                const followupResult = await fetchWithFallback(modelsToTry, messages, [], stream);
+                if (followupResult.stream) {
+                     return { modelUsage: { modelUsed: followupResult.modelUsed, failedModels: followupResult.failedModels }, stream: followupResult.stream };
+                }
+                return { response: followupResult.response, modelUsage: { modelUsed: followupResult.modelUsed, failedModels: followupResult.failedModels } };
             } catch (e) {
                 console.warn("OpenRouter followup failed, falling back to Gemini");
-                const geminiFollowup = await callGemini(messages, []);
-                return { smartResponse: geminiFollowup.response, modelUsage: { modelUsed: geminiFollowup.modelUsed, failedModels: geminiFollowup.failedModels } };
+                const geminiFollowup = await callGemini(messages, [], stream);
+                 if (geminiFollowup.stream) {
+                     return { modelUsage: { modelUsed: geminiFollowup.modelUsed, failedModels: geminiFollowup.failedModels }, stream: geminiFollowup.stream };
+                }
+                return { response: geminiFollowup.response, modelUsage: { modelUsed: geminiFollowup.modelUsed, failedModels: geminiFollowup.failedModels } };
             }
         }
     }
     
-    return { smartResponse: response, modelUsage };
+    return { response, modelUsage };
 }
 
 
@@ -241,7 +294,9 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
     if (input.aiMode === 'deep-research') {
         return await runDeepResearch(flowInput);
     }
-    return await runStandardGeneration(flowInput);
+    const { response, modelUsage } = await runStandardGeneration(flowInput);
+    return { smartResponse: response!, modelUsage };
+
   } catch (error: any) {
     console.error(`[WinkyX Catastrophic Failure] All models failed. Error: ${error.message}`);
     return {
@@ -250,3 +305,42 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
     };
   }
 }
+
+export const generateSmartResponseStream = ai.defineFlow(
+  {
+    name: 'generateSmartResponseStream',
+    inputSchema: GenerateSmartResponseInputSchema,
+    outputSchema: z.any(),
+  },
+  async (input) => {
+    try {
+        if (input.aiMode === 'deep-research') {
+             const result = await runDeepResearch(input);
+             // Deep research does not support streaming, so we emulate it.
+             return new ReadableStream({
+                start(controller) {
+                    const encoded = new TextEncoder().encode(JSON.stringify(result));
+                    controller.enqueue(`data: ${JSON.stringify(result)}\n\n`);
+                    controller.close();
+                }
+             });
+        }
+        
+        const { stream } = await runStandardGeneration(input, true);
+        return stream;
+
+    } catch (error: any) {
+        console.error(`[WinkyX Catastrophic Failure] All models failed. Error: ${error.message}`);
+         return new ReadableStream({
+            start(controller) {
+                const errorPayload = {
+                    smartResponse: "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.",
+                    modelUsage: { modelUsed: "None", failedModels: getBestModelForTask(input.voiceTranscription, input.aiMode) }
+                };
+                controller.enqueue(`data: ${JSON.stringify(errorPayload)}\n\n`);
+                controller.close();
+            }
+         });
+    }
+  }
+);

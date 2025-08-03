@@ -1,4 +1,3 @@
-
 import { cn } from "@/lib/utils";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "../ui/button";
@@ -14,6 +13,10 @@ import { Badge } from "../ui/badge";
 import { ResearchInProgress } from "./research-in-progress";
 import remarkGfm from 'remark-gfm';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
+import { motion } from "framer-motion";
+import { Skeleton } from "../ui/skeleton";
+import { useTypewriter } from "@/hooks/use-typewriter";
+
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
@@ -48,8 +51,8 @@ const SourceCard = ({ href, children }: { href: string, children: React.ReactNod
     )
 }
 
-const DebugFooter = ({ modelUsage }: { modelUsage: ModelUsage }) => {
-    if (!modelUsage) return null;
+const DebugFooter = ({ modelUsage }: { modelUsage?: ModelUsage }) => {
+    if (!modelUsage || !modelUsage.modelUsed) return null;
 
     return (
         <TooltipProvider>
@@ -83,9 +86,97 @@ const DebugFooter = ({ modelUsage }: { modelUsage: ModelUsage }) => {
     )
 }
 
+const AssistantMessageContent = ({ message }: { message: Message }) => {
+    const { state, researchData, content } = message;
+    const displayText = useTypewriter(content, state === 'complete');
+    
+    const markdownContent = (state === 'complete' && researchData?.report) ? researchData.report : displayText;
 
-export function ChatMessage({ message, children, onSpeak, onRegenerate }: { message: Message, children?: React.ReactNode, onSpeak: () => void, onRegenerate: () => void }) {
-  const { role, content, file, state, researchData, modelUsage } = message;
+    if (state === 'planning' || (state === 'in-progress' && message.aiMode === 'deep-research')) {
+      return <ResearchInProgress researchData={researchData} />;
+    }
+
+    if (state === 'in-progress' && !message.aiMode) {
+      return <div className="flex items-center gap-2">
+         <Skeleton className="h-5 w-20" />
+         <Skeleton className="h-5 w-16" />
+      </div>;
+    }
+  
+    const CodeBlock = ({ node, inline, className, children, ...props }: any) => {
+      const { toast } = useToast();
+      const match = /language-(\w+)/.exec(className || '');
+      const codeString = String(children).replace(/\n$/, '');
+  
+      const handleCodeCopy = () => {
+        navigator.clipboard.writeText(codeString).then(() => {
+            toast({ title: "Copied to clipboard!" });
+        }).catch(err => {
+            toast({ variant: "destructive", title: "Failed to copy" });
+        });
+      }
+      
+      return !inline && match ? (
+        <div className="my-4 rounded-md bg-muted dark:bg-black/80 border dark:border-zinc-700 not-prose">
+          <div className="flex items-center justify-between px-3 py-1.5 border-b dark:border-zinc-700">
+               <span className="text-xs text-muted-foreground">{match[1]}</span>
+              <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon" className="w-7 h-7" onClick={handleCodeCopy}>
+                      <Copy className="w-4 h-4 text-muted-foreground" />
+                  </Button>
+              </div>
+          </div>
+          <SyntaxHighlighter
+            style={vscDarkPlus}
+            language={match[1]}
+            PreTag="div"
+            {...props}
+            customStyle={{ margin: 0, padding: '1rem', background: 'transparent' }}
+            codeTagProps={{ style: { fontFamily: 'var(--font-mono)' } }}
+          >
+            {codeString}
+          </SyntaxHighlighter>
+        </div>
+      ) : (
+        <code className="bg-muted/50 dark:bg-zinc-700/50 px-1.5 py-0.5 rounded-sm font-mono text-sm" {...props}>
+          {children}
+        </code>
+      );
+    };
+  
+    return (
+      <div className="prose dark:prose-invert prose-p:whitespace-pre-wrap prose-p:leading-relaxed prose-p:my-2 prose-h1:text-2xl prose-h1:font-bold prose-h1:my-4 prose-h2:text-xl prose-h2:font-bold prose-h2:my-3 prose-h3:text-lg prose-h3:font-bold prose-h3:my-2">
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={{
+            table: ({ node, ...props }) => <div className="not-prose overflow-x-auto"><Table className="my-4" {...props} /></div>,
+            thead: ({ node, ...props }) => <TableHeader {...props} />,
+            tbody: ({ node, ...props }) => <TableBody {...props} />,
+            tr: ({ node, ...props }) => <TableRow {...props} />,
+            th: ({ node, ...props }) => <TableHead {...props} />,
+            td: ({ node, ...props }) => <TableCell {...props} />,
+            code: CodeBlock,
+            a: ({ node, ...props }) => {
+              if (props.children?.[0]?.toString().startsWith('CARD:')) {
+                const title = props.children[0].toString().substring(5);
+                return <SourceCard href={props.href!} children={[title]} />;
+              }
+              if (props.href && typeof window !== 'undefined' && props.href.startsWith(window.location.origin)) {
+                return <Link href={props.href}>{props.children}</Link>
+              }
+              return <Badge asChild variant="secondary" className="not-prose"><a {...props} target="_blank" rel="noopener noreferrer">{props.children}</a></Badge>
+            }
+          }}
+        >
+          {markdownContent}
+        </ReactMarkdown>
+      </div>
+    );
+  };
+
+
+export function ChatMessage({ message, onSpeak, onRegenerate }: { message: Message, onSpeak: () => void, onRegenerate: () => void }) {
+  const { role, content, file, state, modelUsage } = message;
   const isUser = role === 'user';
   const { toast } = useToast();
 
@@ -96,87 +187,12 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
         toast({ variant: "destructive", title: "Failed to copy", description: "Could not copy text to clipboard." });
     });
   }
-  
-  const CodeBlock = ({ node, inline, className, children, ...props }: any) => {
-    const match = /language-(\w+)/.exec(className || '');
-    const codeString = String(children).replace(/\n$/, '');
-
-    const handleCodeCopy = () => {
-        handleCopy(codeString);
-    }
-    
-    return !inline && match ? (
-      <div className="my-4 rounded-md bg-muted dark:bg-black/80 border dark:border-zinc-700 not-prose">
-        <div className="flex items-center justify-between px-3 py-1.5 border-b dark:border-zinc-700">
-             <span className="text-xs text-muted-foreground">{match[1]}</span>
-            <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="w-7 h-7" onClick={handleCodeCopy}>
-                    <Copy className="w-4 h-4 text-muted-foreground" />
-                </Button>
-            </div>
-        </div>
-        <SyntaxHighlighter
-          style={vscDarkPlus}
-          language={match[1]}
-          PreTag="div"
-          {...props}
-          customStyle={{ margin: 0, padding: '1rem', background: 'transparent' }}
-          codeTagProps={{ style: { fontFamily: 'var(--font-mono)' } }}
-        >
-          {codeString}
-        </SyntaxHighlighter>
-      </div>
-    ) : (
-      <code className="bg-muted/50 dark:bg-zinc-700/50 px-1.5 py-0.5 rounded-sm font-mono text-sm" {...props}>
-        {children}
-      </code>
-    );
-  };
-
-  const renderContent = () => {
-    // Show ResearchInProgress if the state is planning or if the report isn't generated yet
-    if (state === 'planning' || (state === 'in-progress' && researchData)) {
-        return <ResearchInProgress researchData={researchData} />;
-    }
-    if (children) {
-        return <div>{children}</div>;
-    }
-
-    const markdownContent = (state === 'complete' && researchData?.report) ? researchData.report : content;
-
-    return (
-         <div className="prose dark:prose-invert prose-p:whitespace-pre-wrap prose-p:leading-relaxed prose-p:my-2 prose-h1:text-2xl prose-h1:font-bold prose-h1:my-4 prose-h2:text-xl prose-h2:font-bold prose-h2:my-3 prose-h3:text-lg prose-h3:font-bold prose-h3:my-2">
-            <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                components={{
-                    table: ({node, ...props}) => <div className="not-prose overflow-x-auto"><Table className="my-4" {...props} /></div>,
-                    thead: ({node, ...props}) => <TableHeader {...props} />,
-                    tbody: ({node, ...props}) => <TableBody {...props} />,
-                    tr: ({node, ...props}) => <TableRow {...props} />,
-                    th: ({node, ...props}) => <TableHead {...props} />,
-                    td: ({node, ...props}) => <TableCell {...props} />,
-                    code: CodeBlock,
-                    a: ({ node, ...props }) => {
-                        if (props.children?.[0]?.toString().startsWith('CARD:')) {
-                            const title = props.children[0].toString().substring(5);
-                            return <SourceCard href={props.href!} children={[title]} />;
-                        }
-                        if(props.href && typeof window !== 'undefined' && props.href.startsWith(window.location.origin)) {
-                                return <Link href={props.href}>{props.children}</Link>
-                        }
-                        return <Badge asChild variant="secondary" className="not-prose"><a {...props} target="_blank" rel="noopener noreferrer">{props.children}</a></Badge>
-                    }
-                }}
-            >
-                {markdownContent}
-            </ReactMarkdown>
-        </div>
-    )
-  }
-
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: "easeOut" }}
       className={cn(
         "group flex items-start gap-3 my-2 w-full",
         isUser ? "justify-end" : "justify-start"
@@ -193,15 +209,17 @@ export function ChatMessage({ message, children, onSpeak, onRegenerate }: { mess
                         <FilePreview file={file} />
                     </div>
                 )}
-                {renderContent()}
-                 {!isUser && content && state !== 'planning' && state !== 'in-progress' && (
+
+                {isUser ? <div className="whitespace-pre-wrap">{content}</div> : <AssistantMessageContent message={message} />}
+
+                 {!isUser && content && state === 'complete' && (
                     <MessageActionBar onCopy={() => handleCopy(content)} onRegenerate={onRegenerate} onSpeak={onSpeak} />
                 )}
-                {!isUser && state === 'complete' && modelUsage && (
+                {!isUser && state === 'complete' && (
                     <DebugFooter modelUsage={modelUsage} />
                 )}
             </div>
         </div>
-    </div>
+    </motion.div>
   );
 }

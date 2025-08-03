@@ -1,0 +1,190 @@
+// hooks/useChat.ts
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import type { ChatSession, Message, AIMode, HandleMessageSubmitParams } from "@/lib/types";
+import { generateSmartResponseStream } from "@/ai/flows/generate-smart-response";
+
+export function useChat() {
+  const [chats, setChats] = useState<ChatSession[]>([]);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  // Load from localStorage
+  useEffect(() => {
+    const savedChats = localStorage.getItem("chatHistory");
+    if (savedChats) {
+      try {
+        const parsedChats: ChatSession[] = JSON.parse(savedChats);
+        // Ensure all messages have a state
+        const sanitizedChats = parsedChats.map(chat => ({
+          ...chat,
+          messages: chat.messages.map(msg => ({ ...msg, state: msg.state || 'complete' }))
+        }));
+        setChats(sanitizedChats);
+      } catch (e) {
+        console.error("Failed to parse chats from localStorage", e);
+      }
+    }
+  }, []);
+
+  // Save to localStorage
+  useEffect(() => {
+    if (chats.length > 0) {
+      localStorage.setItem("chatHistory", JSON.stringify(chats));
+    }
+  }, [chats]);
+  
+  const activeChat = chats.find((chat) => chat.id === activeChatId);
+
+  const createNewChat = useCallback(() => {
+    setActiveChatId(null);
+  }, []);
+  
+  const updateMessage = useCallback((chatId: string, messageId: string, updates: Partial<Message>) => {
+    setChats(prev => prev.map(chat => {
+      if (chat.id === chatId) {
+        return {
+          ...chat,
+          messages: chat.messages.map(msg => msg.id === messageId ? { ...msg, ...updates } : msg)
+        };
+      }
+      return chat;
+    }));
+  }, []);
+
+  const appendMessage = useCallback((chatId: string, message: Message) => {
+      setChats(prev => prev.map(chat => {
+          if (chat.id === chatId) {
+              return { ...chat, messages: [...chat.messages, message] };
+          }
+          return chat;
+      }));
+  }, []);
+
+  const handleMessageSubmit = useCallback(
+    async (params: HandleMessageSubmitParams) => {
+      const { userInput, contentForAI, aiMode, file, isCodeMode, isUncensoredMode } = params;
+      setIsGenerating(true);
+
+      const finalAiMode = isCodeMode ? 'code' : isUncensoredMode ? 'uncensored' : aiMode;
+
+      const userMessage: Message = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: userInput,
+        contentForAI: contentForAI || userInput,
+        file: file || undefined,
+        aiMode: finalAiMode || undefined,
+        state: 'complete',
+      };
+      
+      let currentChatId = activeChatId;
+      if (!currentChatId) {
+        const newChat: ChatSession = {
+          id: crypto.randomUUID(),
+          name: userInput.split(' ').slice(0, 5).join(' ') || file?.name || "New Chat",
+          messages: [userMessage],
+        };
+        currentChatId = newChat.id;
+        setChats(prev => [newChat, ...prev]);
+        setActiveChatId(currentChatId);
+      } else {
+        appendMessage(currentChatId, userMessage);
+      }
+      
+      const assistantMessageId = crypto.randomUUID();
+      const assistantMessage: Message = {
+          id: assistantMessageId,
+          role: "assistant",
+          content: '',
+          state: finalAiMode === 'deep-research' ? 'planning' : 'in-progress',
+          aiMode: finalAiMode || undefined,
+          ...(finalAiMode === 'deep-research' && { researchData: { plan: [], scrapedData: [], report: "" } })
+      };
+      appendMessage(currentChatId, assistantMessage);
+
+      try {
+        const responseStream = await generateSmartResponseStream({
+          voiceTranscription: contentForAI || userInput,
+          ultraMode: finalAiMode === 'deep-research',
+          chatHistory: (activeChat?.messages || []).filter(m => m.state === 'complete'),
+          aiMode: finalAiMode,
+        });
+
+        const reader = responseStream.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n\n');
+          buffer = lines.pop() || ""; // Keep the last, possibly incomplete, line
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+                try {
+                    const json = JSON.parse(line.substring(6));
+                    // Handle deep research non-streamed response
+                    if (json.smartResponse) {
+                         updateMessage(currentChatId!, assistantMessageId, { 
+                            content: json.smartResponse,
+                            researchData: json.researchData,
+                            modelUsage: json.modelUsage,
+                            state: 'complete'
+                         });
+                         return;
+                    }
+                    // Handle streaming text
+                    if (json.text) {
+                         setChats(prev => prev.map(chat => {
+                            if (chat.id === currentChatId) {
+                                return {
+                                    ...chat,
+                                    messages: chat.messages.map(msg => {
+                                        if (msg.id === assistantMessageId) {
+                                            return {...msg, content: (msg.content || '') + json.text, state: 'in-progress' };
+                                        }
+                                        return msg;
+                                    })
+                                }
+                            }
+                            return chat;
+                         }));
+                    }
+                } catch (e) {
+                    console.error("Failed to parse stream chunk:", e);
+                }
+            }
+          }
+        }
+        updateMessage(currentChatId!, assistantMessageId, { state: 'complete' });
+
+      } catch (error) {
+        console.error("Error generating response:", error);
+        updateMessage(currentChatId!, assistantMessageId, {
+            content: "An error occurred while generating the response.",
+            state: 'complete'
+        });
+      } finally {
+        setIsGenerating(false);
+      }
+    },
+    [activeChatId, activeChat?.messages, appendMessage, updateMessage]
+  );
+
+  return {
+    chats,
+    setChats,
+    activeChat,
+    activeChatId,
+    setActiveChatId,
+    isGenerating,
+    setIsGenerating,
+    createNewChat,
+    handleMessageSubmit,
+  };
+}

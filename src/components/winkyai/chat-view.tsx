@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
@@ -9,14 +8,14 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { ChatSession, AIMode, Message } from "@/lib/types";
+import type { ChatSession, AIMode, HandleMessageSubmitParams } from "@/lib/types";
 import Image from "next/image";
 import { FilePreview } from "./file-preview";
 import useVisualViewportResize from "@/hooks/use-visual-viewport-resize";
 import { TooltipWrapper } from "./tooltip-wrapper";
 import { Badge } from "@/components/ui/badge";
+import { motion } from "framer-motion";
 
-// SpeechRecognition type definition for browser compatibility
 declare global {
   interface Window {
     webkitSpeechRecognition: any;
@@ -24,30 +23,21 @@ declare global {
 }
 
 const welcomeHeadings = [
-    "How can I help you today?",
-    "What can I help you create?",
-    "Ask me anything...",
-    "Let's build something amazing.",
-    "Your creative partner is here.",
-    "What's on your mind?",
-    "Ready to explore some ideas?",
-    "Hello! How can I assist?",
-    "Got a question? I've got answers.",
-    "Let's get started.",
-    "What are we working on today?",
-    "How can I make your day better?",
-    "Your wish is my command.",
-    "Ready for some AI magic?",
-    "Let the brainstorming begin!"
-  ];
+    "How can I help you today?", "What can I help you create?", "Ask me anything...", "Let's build something amazing."
+];
 
 const ChatEmptyState = ({ heading }: { heading: string }) => (
     <div className="flex flex-col items-center justify-center h-full text-center p-4">
-        <div className="flex flex-col items-center justify-center gap-8">
+        <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="flex flex-col items-center justify-center gap-8"
+        >
             <h1 className="text-2xl sm:text-4xl font-semibold text-gray-800 dark:text-gray-200">
                 {heading}
             </h1>
-        </div>
+        </motion.div>
     </div>
 );
 
@@ -63,12 +53,7 @@ const AIModeBadge = ({ aiMode, onClear }: { aiMode: AIMode, onClear: () => void 
                 {aiMode === 'search' && <Search className="w-4 h-4" />}
                 {aiMode.replace('-', ' ')}
             </div>
-            <button
-                type="button"
-                className="w-4 h-4"
-                onClick={onClear}
-                aria-label="Clear Mode"
-            >
+            <button type="button" className="w-4 h-4" onClick={onClear} aria-label="Clear Mode">
                 <X className="w-4 h-4"/>
             </button>
         </Badge>
@@ -76,7 +61,7 @@ const AIModeBadge = ({ aiMode, onClear }: { aiMode: AIMode, onClear: () => void 
 };
 
 
-const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, handleFileUpload, handleTakePhoto, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange, aiMode }: any) => (
+const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isGenerating, handleListen, isListening, handleFileUpload, handleTakePhoto, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange, aiMode }: any) => (
     <div className="flex items-center justify-between w-full">
         <div className="flex items-center gap-1">
              <TooltipWrapper text="Attach File">
@@ -181,10 +166,6 @@ const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isG
                         className="w-9 h-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex-shrink-0"
                         disabled={isGenerating}
                         aria-label="Send message"
-                        onMouseDown={handleSendLongPressStart}
-                        onMouseUp={handleSendLongPressEnd}
-                        onTouchStart={handleSendLongPressStart}
-                        onTouchEnd={handleSendLongPressEnd}
                     >
                         <ArrowUp className="h-4 w-4" />
                     </Button>
@@ -207,20 +188,19 @@ const InputActions = ({ setAiMode, speakMode, onSpeakModeChange, hasContent, isG
     </div>
 );
 
-const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleSendLongPressStart, handleSendLongPressEnd, handleListen, isListening, speakMode, onSpeakModeChange, aiMode, setAiMode, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => {
+const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown, handleListen, isListening, speakMode, onSpeakModeChange, aiMode, setAiMode, isCodeMode, onCodeModeChange, isUncensoredMode, onUncensoredModeChange }: any) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
     const hasContent = input.trim().length > 0 || attachedFile;
     
-    // Auto-resize textarea
     useEffect(() => {
         const textarea = textareaRef.current;
         if (textarea) {
-        textarea.style.height = "auto";
-        const scrollHeight = textarea.scrollHeight;
-        const maxHeight = 200; 
-        textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
+            textarea.style.height = "auto";
+            const scrollHeight = textarea.scrollHeight;
+            const maxHeight = 200; 
+            textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
         }
     }, [input]);
 
@@ -237,7 +217,6 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
             };
             reader.readAsDataURL(file);
         }
-         // Reset file input value to allow selecting the same file again
         if(e.target) e.target.value = '';
     }
 
@@ -291,8 +270,6 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                 onSpeakModeChange={onSpeakModeChange}
                 hasContent={hasContent}
                 isGenerating={isGenerating}
-                handleSendLongPressStart={handleSendLongPressStart}
-                handleSendLongPressEnd={handleSendLongPressEnd}
                 handleListen={handleListen}
                 isListening={isListening}
                 handleFileUpload={handleFileUpload}
@@ -313,15 +290,10 @@ type ChatViewProps = {
     isGenerating: boolean;
     speakMode: boolean;
     onSpeakModeChange: (value: boolean) => void;
-    onMessageSubmit: (params: { userInput: string, aiMode: AIMode | null, file?: { data: string, type: string, name: string} }) => Promise<void>;
+    onMessageSubmit: (params: HandleMessageSubmitParams) => Promise<void>;
     onSpeak: (text: string) => Promise<void>;
     onNewChat: () => void;
     onToggleSidebar: () => void;
-    isSidebarOpen: boolean;
-    isCodeMode: boolean;
-    onCodeModeChange: (value: boolean) => void;
-    isUncensoredMode: boolean;
-    onUncensoredModeChange: (value: boolean) => void;
 }
 
 export function ChatView({ 
@@ -333,11 +305,6 @@ export function ChatView({
     onSpeak, 
     onNewChat, 
     onToggleSidebar, 
-    isSidebarOpen,
-    isCodeMode,
-    onCodeModeChange,
-    isUncensoredMode,
-    onUncensoredModeChange
 }: ChatViewProps) {
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
@@ -345,6 +312,8 @@ export function ChatView({
   const [welcomeHeading, setWelcomeHeading] = useState(welcomeHeadings[0]);
   const [attachedFile, setAttachedFile] = useState<{data: string, type: string, name: string} | null>(null);
   const [aiMode, setAiMode] = useState<AIMode | null>(null);
+  const [isCodeMode, setIsCodeMode] = useState(false);
+  const [isUncensoredMode, setIsUncensoredMode] = useState(false);
   const viewportHeight = useVisualViewportResize();
 
 
@@ -353,22 +322,21 @@ export function ChatView({
   }, []);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
-
   const recognitionRef = useRef<any>(null);
-  const longPressTimerRef = useRef<NodeJS.Timeout>();
 
-  const handleSubmit = useCallback(async (userInput: string) => {
-    if (!userInput && !attachedFile) return;
+  const handleSubmit = useCallback(async (currentInput: string) => {
+    if (!currentInput && !attachedFile) return;
     
-    let finalAiMode = aiMode;
-    if (isCodeMode) finalAiMode = 'code';
-    if (isUncensoredMode) finalAiMode = 'uncensored';
-
     setInput("");
     setAttachedFile(null);
-    await onMessageSubmit({ userInput, aiMode: finalAiMode, file: attachedFile });
+    await onMessageSubmit({ 
+        userInput: currentInput, 
+        aiMode, 
+        file: attachedFile,
+        isCodeMode,
+        isUncensoredMode
+    });
     
-    // Reset temporary modes, but not toggled modes
     if (aiMode === 'search' || aiMode === 'deep-research') {
         setAiMode(null);
     }
@@ -380,18 +348,23 @@ export function ChatView({
     const lastUserMessage = [...activeChat.messages].reverse().find(m => m.role === 'user');
     
     if (lastUserMessage) {
-        onMessageSubmit({ userInput: lastUserMessage.contentForAI || lastUserMessage.content, aiMode: lastUserMessage.aiMode || null, file: lastUserMessage.file });
+        onMessageSubmit({ 
+            userInput: lastUserMessage.contentForAI || lastUserMessage.content || "", 
+            aiMode: lastUserMessage.aiMode || null, 
+            file: lastUserMessage.file,
+            isCodeMode: lastUserMessage.aiMode === 'code',
+            isUncensoredMode: lastUserMessage.aiMode === 'uncensored'
+        });
     } else {
         toast({
             variant: "destructive",
             title: "Cannot regenerate",
-            description: "No previous user message found to regenerate a response from.",
+            description: "No previous user message found.",
         });
     }
   }, [activeChat, onMessageSubmit, toast]);
 
 
-  // Setup SpeechRecognition
   useEffect(() => {
     if ('webkitSpeechRecognition' in window) {
       const recognition = new window.webkitSpeechRecognition();
@@ -403,21 +376,17 @@ export function ChatView({
       recognition.onend = () => setIsListening(false);
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
-        setInput(transcript);
         handleSubmit(transcript);
       };
       recognition.onerror = (event: any) => {
-        console.error("Speech recognition error:", event.error);
         toast({
             variant: "destructive",
             title: "Speech Recognition Error",
-            description: `An error occurred: ${event.error}. Please ensure microphone permissions are granted.`,
+            description: `Error: ${event.error}. Please ensure mic permissions are enabled.`,
         });
         setIsListening(false);
       };
       recognitionRef.current = recognition;
-    } else {
-        console.warn("SpeechRecognition not supported in this browser.");
     }
   }, [toast, handleSubmit]);
 
@@ -425,7 +394,7 @@ export function ChatView({
     if (!recognitionRef.current) {
         toast({
             title: "Browser Not Supported",
-            description: "Your browser does not support the Web Speech API. Please try Chrome or Safari.",
+            description: "Speech recognition is not supported in this browser.",
         });
         return;
     }
@@ -435,7 +404,6 @@ export function ChatView({
       recognitionRef.current?.start();
     }
   };
-
 
   const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -451,20 +419,6 @@ export function ChatView({
     }
   };
 
-  const handleSendLongPressStart = () => {
-    longPressTimerRef.current = setTimeout(() => {
-        toast({ title: "Deep Research Mode Activated", description: "Your next message will use enhanced search." });
-        setAiMode("deep-research");
-    }, 700); // 700ms for long press
-  };
-
-  const handleSendLongPressEnd = () => {
-    if (longPressTimerRef.current) {
-        clearTimeout(longPressTimerRef.current);
-    }
-  };
-
-  // Scroll to the bottom of the chat on new messages
   useEffect(() => {
     chatContainerRef.current?.scrollTo({
       top: chatContainerRef.current.scrollHeight,
@@ -473,28 +427,10 @@ export function ChatView({
   }, [activeChat?.messages]);
 
   const chatInputProps = {
-    isGenerating,
-    handleFormSubmit,
-    input,
-    setInput,
-    attachedFile,
-    setAttachedFile,
-    handleKeyDown,
-    handleSendLongPressStart,
-    handleSendLongPressEnd,
-    handleListen,
-    isListening,
-    speakMode,
-    onSpeakModeChange,
-    aiMode,
-    setAiMode,
-    isCodeMode,
-    onCodeModeChange,
-    isUncensoredMode,
-    onUncensoredModeChange,
+    isGenerating, handleFormSubmit, input, setInput, attachedFile, setAttachedFile, handleKeyDown,
+    handleListen, isListening, speakMode, onSpeakModeChange, aiMode, setAiMode, isCodeMode,
+    onCodeModeChange: setIsCodeMode, isUncensoredMode, onUncensoredModeChange: setIsUncensoredMode,
   };
-  
-  const isDeepResearchActive = activeChat?.messages.some(m => m.aiMode === 'deep-research' && m.state !== 'complete');
 
   return (
     <div 
@@ -522,21 +458,10 @@ export function ChatView({
                 <ChatMessage 
                     key={message.id} 
                     message={message} 
-                    onSpeak={() => onSpeak(message.content)}
+                    onSpeak={() => onSpeak(message.content || "")}
                     onRegenerate={handleRegenerate}
                 />
             ))}
-             {isGenerating && !isDeepResearchActive && (
-                <ChatMessage message={{id: 'thinking', role: 'assistant', content: ''}} onSpeak={() => {}} onRegenerate={() => {}}>
-                    <div className="flex items-center justify-center gap-1.5 h-6">
-                        <div className="waveform-bar"></div>
-                        <div className="waveform-bar"></div>
-                        <div className="waveform-bar"></div>
-                        <div className="waveform-bar"></div>
-                        <div className="waveform-bar"></div>
-                    </div>
-                </ChatMessage>
-            )}
             </div>
           )}
         </main>

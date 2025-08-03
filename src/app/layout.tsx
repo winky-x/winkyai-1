@@ -1,7 +1,7 @@
-
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
+import { AnimatePresence } from 'framer-motion';
 
 export const metadata: Metadata = {
   title: 'WinkyAI',

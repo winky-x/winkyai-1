@@ -1,46 +1,41 @@
-
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import type { ChatSession, Message, AIMode, ResearchData } from "@/lib/types";
-import { generateSmartResponse } from "@/ai/flows/generate-smart-response";
+import type { ChatSession, Message } from "@/lib/types";
 import { textToSpeech } from "@/ai/flows/text-to-speech";
 import { useToast } from "@/hooks/use-toast";
 import { Sidebar } from "@/components/winkyai/sidebar";
 import { ChatView } from "@/components/winkyai/chat-view";
 import { extractTextFromFile } from "@/ai/flows/extract-text-from-file";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { Menu } from "lucide-react";
-import Image from "next/image";
+import { useChat } from "@/hooks/use-chat";
 
 export default function Home() {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-
-  const [chats, setChats] = useState<ChatSession[]>([]);
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [speakMode, setSpeakMode] = useState(false);
   const { toast } = useToast();
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+
+  const {
+    chats,
+    setChats,
+    activeChat,
+    setActiveChatId,
+    isGenerating,
+    setIsGenerating,
+    createNewChat,
+    handleMessageSubmit: originalHandleMessageSubmit,
+  } = useChat();
+
+  const [speakMode, setSpeakMode] = useState(false);
   const [userName, setUserName] = useState("User");
-
-  // New state for toggle modes
-  const [isCodeMode, setIsCodeMode] = useState(false);
-  const [isUncensoredMode, setIsUncensoredMode] = useState(false);
-
+  
   useEffect(() => {
     setAudio(new Audio());
-  }, []);
-
-  useEffect(() => {
-    // On initial load, always close the sidebar for a clean start on desktop.
-    // This will be overridden by media queries for mobile.
-    if (typeof window !== 'undefined' && window.innerWidth > 768) {
-      setSidebarOpen(true);
-    } else {
-      setSidebarOpen(false);
+    if (typeof window !== 'undefined') {
+      setSidebarOpen(window.innerWidth > 768);
+      const savedName = localStorage.getItem("winkyUserName");
+      if (savedName) setUserName(savedName);
     }
   }, []);
 
@@ -53,22 +48,23 @@ export default function Home() {
         audio.play().catch(e => console.error("Audio playback failed:", e));
       }
     } catch (error: any) {
-        if (error.message.includes('429 Too Many Requests')) {
-            console.warn("Text-to-speech quota exceeded. Skipping audio generation.");
-            return;
+        if (error.message.includes('429')) {
+            console.warn("TTS quota exceeded.");
+        } else {
+            console.error("Error generating speech:", error);
+            toast({
+                variant: "destructive",
+                title: "Speech Generation Failed",
+                description: "Could not generate audio for the response.",
+            });
         }
-        console.error("Error generating speech:", error);
-        toast({
-            variant: "destructive",
-            title: "Speech Generation Failed",
-            description: "Could not generate audio for the response. Quota may be exceeded.",
-        });
     }
   }, [toast, audio]);
 
-  const handleMessageSubmit = useCallback(async ({ userInput, aiMode, file }: { userInput: string; aiMode: AIMode | null, file?: { data: string, type: string, name: string} }) => {
-    if (!userInput && !file) return;
+  const handleMessageSubmit: typeof originalHandleMessageSubmit = useCallback(async (params) => {
+    const { userInput, aiMode, file, isCodeMode, isUncensoredMode } = params;
 
+    if (!userInput && !file) return;
     setIsGenerating(true);
 
     let contentForAI = userInput;
@@ -78,182 +74,24 @@ export default function Home() {
         try {
             const { extractedText } = await extractTextFromFile({ fileDataUri: file.data });
             contentForAI = `File: ${file.name}\n\n${extractedText}\n\n${userInput}`;
-            contentForDisplay = userInput;
         } catch (error) {
-            console.error("Error extracting text from file:", error);
-            toast({
-                variant: "destructive",
-                title: "File Processing Error",
-                description: "Could not extract text from the uploaded file.",
-            });
+            toast({ variant: "destructive", title: "File Processing Error" });
             setIsGenerating(false);
             return;
         }
     }
     
-    let finalAiMode = aiMode;
-    if (isCodeMode) finalAiMode = 'code';
-    if (isUncensoredMode) finalAiMode = 'uncensored';
+    await originalHandleMessageSubmit({ userInput: contentForDisplay, contentForAI, aiMode, file, isCodeMode, isUncensoredMode });
 
+  }, [originalHandleMessageSubmit, setIsGenerating, toast]);
 
-    const userMessage: Message = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: contentForDisplay,
-      contentForAI: contentForAI,
-      file: file || undefined,
-      aiMode: finalAiMode || undefined,
-      state: 'complete',
-    };
-
-    let currentChatId = activeChatId;
-    let newChatCreated = false;
-    let currentMessages: Message[] = [];
-    const placeholderId = crypto.randomUUID();
-    
-    setChats(prev => {
-        if (!activeChatId) {
-            const newChat: ChatSession = {
-                id: crypto.randomUUID(),
-                name: userInput.split(' ').slice(0, 5).join(' ') || file?.name || "New Chat",
-                messages: [userMessage],
-            };
-            
-            const placeholderMessage: Message = {
-                id: placeholderId,
-                role: "assistant",
-                content: '',
-                state: finalAiMode === 'deep-research' ? 'planning' : 'in-progress',
-                ...(finalAiMode === 'deep-research' && { researchData: { plan: [], scrapedData: [], report: "" } })
-            };
-            newChat.messages.push(placeholderMessage);
-            
-            setActiveChatId(newChat.id);
-            currentChatId = newChat.id;
-            newChatCreated = true;
-            currentMessages = newChat.messages;
-            return [newChat, ...prev];
-        } else {
-            return prev.map(chat => {
-                if (chat.id === activeChatId) {
-                    const updatedMessages = [...chat.messages, userMessage];
-                    
-                    const placeholderMessage: Message = {
-                        id: placeholderId,
-                        role: "assistant",
-                        content: '',
-                        state: finalAiMode === 'deep-research' ? 'planning' : 'in-progress',
-                        ...(finalAiMode === 'deep-research' && { researchData: { plan: [], scrapedData: [], report: "" } })
-                    };
-                    updatedMessages.push(placeholderMessage);
-
-                    const updatedChat = {...chat, messages: updatedMessages};
-                    currentMessages = updatedChat.messages;
-                    return updatedChat;
-                }
-                return chat;
-            });
-        }
-    });
-
-
-    try {
-        const chatHistoryForApi = (currentMessages.slice(0, -2) || [])
-          .filter(m => m.state === 'complete');
-      
-      const response = await generateSmartResponse({
-          voiceTranscription: contentForAI,
-          ultraMode: finalAiMode === 'deep-research',
-          chatHistory: chatHistoryForApi,
-          aiMode: finalAiMode,
-      });
-      
-      const assistantMessage: Message = {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: response.smartResponse,
-        researchData: response.researchData,
-        modelUsage: response.modelUsage,
-        state: 'complete',
-      };
-      
-      setChats(prev => prev.map(chat => {
-           if (chat.id === currentChatId) {
-                const messages = chat.messages.map(m => m.id === placeholderId ? assistantMessage : m);
-                return {...chat, messages };
-           }
-           return chat;
-      }));
-      
-      if (speakMode && response.smartResponse) {
-        await speak(response.smartResponse);
-      }
-
-    } catch (error) {
-      console.error("Error generating response:", error);
-      toast({
-        variant: "destructive",
-        title: "Uh oh! Something went wrong.",
-        description: "There was a problem generating a response. Please try again.",
-      });
-      
-      // Rollback the user message and placeholder on error
-      setChats(prev => prev.map(chat => 
-        chat.id === currentChatId 
-            ? {...chat, messages: chat.messages.filter(msg => msg.id !== userMessage.id && msg.id !== placeholderId)} 
-            : chat
-      ));
-      if (newChatCreated) {
-        setActiveChatId(null);
-        setChats(prev => prev.filter(c => c.id !== currentChatId));
-      }
-
-    } finally {
-      setIsGenerating(false);
-    }
-  }, [activeChatId, speak, speakMode, toast, isCodeMode, isUncensoredMode]);
-
-  // Load chats from localStorage on initial render
   useEffect(() => {
-    const savedChats = localStorage.getItem("chatHistory");
-    if (savedChats) {
-      try {
-        const parsedChats = JSON.parse(savedChats);
-        if (Array.isArray(parsedChats)) {
-          setChats(parsedChats);
-        }
-      } catch (error) {
-        console.error("Failed to parse chats from localStorage", error);
-        localStorage.removeItem("chatHistory");
-      }
+    const lastMessage = activeChat?.messages[activeChat.messages.length - 1];
+    if (speakMode && lastMessage?.role === 'assistant' && lastMessage.state === 'complete' && lastMessage.content) {
+      speak(lastMessage.content);
     }
-    const savedName = localStorage.getItem("winkyUserName");
-    if (savedName) {
-        setUserName(savedName);
-    }
-  }, []);
-
-  // Save chats to localStorage whenever they change
-  useEffect(() => {
-    try {
-      if (chats.length > 0) {
-          localStorage.setItem("chatHistory", JSON.stringify(chats));
-      } else if (localStorage.getItem("chatHistory")) {
-          localStorage.removeItem("chatHistory");
-      }
-    } catch (error) {
-        console.error("Failed to save chats to localStorage", error);
-    }
-  }, [chats]);
-
-  const createNewChat = () => {
-    setActiveChatId(null);
-    setIsCodeMode(false);
-    setIsUncensoredMode(false);
-  }
-
-  const activeChat = chats.find(chat => chat.id === activeChatId);
-
+  }, [activeChat?.messages, speakMode, speak]);
+  
   return (
     <main className="flex w-full bg-background overflow-x-hidden h-[100dvh]">
       <div className="hidden md:flex">
@@ -261,7 +99,7 @@ export default function Home() {
           isSidebarOpen={isSidebarOpen}
           onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
           chats={chats}
-          activeChatId={activeChatId}
+          activeChatId={activeChat?.id || null}
           onNewChat={createNewChat}
           onChatSelect={setActiveChatId}
           userName={userName}
@@ -274,10 +112,10 @@ export default function Home() {
                 <SheetTitle className="sr-only">WinkyAI Menu</SheetTitle>
               </SheetHeader>
             <Sidebar
-                isSidebarOpen={true} // Always open in mobile sheet view
+                isSidebarOpen={true}
                 onToggleSidebar={() => setMobileSidebarOpen(false)}
                 chats={chats}
-                activeChatId={activeChatId}
+                activeChatId={activeChat?.id || null}
                 onNewChat={() => { createNewChat(); setMobileSidebarOpen(false); }}
                 onChatSelect={(id) => { setActiveChatId(id); setMobileSidebarOpen(false); }}
                 userName={userName}
@@ -285,7 +123,6 @@ export default function Home() {
             </SheetContent>
         </Sheet>
       </div>
-
 
       <ChatView
         activeChat={activeChat}
@@ -296,11 +133,6 @@ export default function Home() {
         onSpeak={(text) => speak(text)}
         onNewChat={createNewChat}
         onToggleSidebar={() => setMobileSidebarOpen(true)}
-        isSidebarOpen={isSidebarOpen}
-        isCodeMode={isCodeMode}
-        onCodeModeChange={setIsCodeMode}
-        isUncensoredMode={isUncensoredMode}
-        onUncensoredModeChange={setIsUncensoredMode}
       />
     </main>
   );

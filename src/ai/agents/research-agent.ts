@@ -93,7 +93,7 @@ export const getBestModelForTask = (query: string, aiMode: AIMode | null): strin
     return MODELS.default;
 };
 
-export async function fetchWithFallback(models: string[], messages: any[], tools: any[]): Promise<{ response: any; modelUsed: string; failedModels: string[] }> {
+export async function fetchWithFallback(models: string[], messages: any[], tools: any[], stream = false): Promise<{ response: any; modelUsed: string; failedModels: string[]; stream?: ReadableStream }> {
     const openRouterKeys = getOpenRouterKeys();
     if (openRouterKeys.length === 0) {
         throw new Error("No OpenRouter API keys found. Cannot proceed.");
@@ -103,7 +103,7 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
     
     for (const model of models) {
         const apiKey = openRouterKeys[Math.floor(Math.random() * openRouterKeys.length)];
-        const payload = { model, messages, tools: tools.length ? tools : undefined, stream: false };
+        const payload = { model, messages, tools: tools.length ? tools : undefined, stream };
         console.log(`[WinkyX Debug] Attempting model: ${model}. Payload:`, JSON.stringify(payload, null, 2));
 
         try {
@@ -123,11 +123,15 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
                 throw new Error(`API error: ${response.status} - ${errorBody}`);
             }
 
+            if (stream) {
+                 return { response: null, modelUsed: model, failedModels, stream: response.body! };
+            }
+
             const data = await response.json();
             console.log(`[WinkyX Debug] Success with model: ${model}`);
             
             const content = data.choices[0].message.tool_calls 
-                ? data // Return the full data object for tool calls
+                ? data
                 : data.choices[0].message.content;
 
             return { response: content, modelUsed: model, failedModels };

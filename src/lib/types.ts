@@ -1,5 +1,4 @@
-
-export type AIMode = 'deep-research' | 'search' | 'code' | 'uncensored' | 'vision';
+export type AIMode = 'deep-research' | 'search' | 'code' | 'uncensored' | 'vision' | null;
 
 export type ModelUsage = {
     modelUsed: string;
@@ -21,13 +20,13 @@ export type ResearchData = {
 export type Message = {
   id: string;
   role: "user" | "assistant" | "system" | "tool";
-  content: string;
-  contentForAI?: string; // Optional field for the full content including hidden context
+  content: string | null;
+  contentForAI?: string;
   file?: { data: string; type: string; name: string };
   aiMode?: AIMode;
   tool_call_id?: string;
   state?: 'planning' | 'in-progress' | 'complete';
-  researchData?: Partial<ResearchData>; // Can be partial during the process
+  researchData?: Partial<ResearchData>;
   modelUsage?: ModelUsage;
 };
 
@@ -36,3 +35,13 @@ export type ChatSession = {
     name: string;
     messages: Message[];
 }
+
+
+export type HandleMessageSubmitParams = {
+  userInput: string;
+  contentForAI?: string;
+  aiMode: AIMode;
+  file?: { data: string; type: string; name: string };
+  isCodeMode: boolean;
+  isUncensoredMode: boolean;
+};
