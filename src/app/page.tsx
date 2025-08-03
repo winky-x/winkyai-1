@@ -123,7 +123,8 @@ export default function Home() {
                 id: placeholderId,
                 role: "assistant",
                 content: '',
-                state: 'in-progress', // General in-progress state
+                state: finalAiMode === 'deep-research' ? 'planning' : 'in-progress',
+                ...(finalAiMode === 'deep-research' && { researchData: { plan: [], scrapedData: [], report: "" } })
             };
             newChat.messages.push(placeholderMessage);
             
@@ -141,7 +142,8 @@ export default function Home() {
                         id: placeholderId,
                         role: "assistant",
                         content: '',
-                        state: 'in-progress',
+                        state: finalAiMode === 'deep-research' ? 'planning' : 'in-progress',
+                        ...(finalAiMode === 'deep-research' && { researchData: { plan: [], scrapedData: [], report: "" } })
                     };
                     updatedMessages.push(placeholderMessage);
 
@@ -156,8 +158,8 @@ export default function Home() {
 
 
     try {
-        const chatHistoryForApi = (currentMessages.slice(0, -1) || [])
-          .filter(m => m.state === 'complete'); // Ensure only complete messages are sent
+        const chatHistoryForApi = (currentMessages.slice(0, -2) || [])
+          .filter(m => m.state === 'complete');
       
       const response = await generateSmartResponse({
           voiceTranscription: contentForAI,
