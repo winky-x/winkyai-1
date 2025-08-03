@@ -141,7 +141,9 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
     if (typeof response === 'object' && response?.choices?.[0]?.message?.tool_calls) {
         const toolCall = response.choices[0].message.tool_calls[0];
         if (toolCall.function.name === 'googleSearch') {
-            const toolResult = await googleSearchTool(JSON.parse(toolCall.function.arguments));
+            const toolArgs = JSON.parse(toolCall.function.arguments);
+            const toolResult = await googleSearchTool({ query: toolArgs.query });
+
             // When continuing the conversation, don't re-add the system prompt.
             const newMessages = [...messages, response.choices[0].message, { role: 'tool', tool_call_id: toolCall.id, content: toolResult }];
             // Continue the conversation with the tool result
