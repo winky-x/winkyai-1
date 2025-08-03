@@ -103,6 +103,7 @@ export default function Home() {
       contentForAI: contentForAI,
       file: file || undefined,
       aiMode: finalAiMode || undefined,
+      state: 'complete',
     };
 
     let currentChatId = activeChatId;
@@ -117,16 +118,16 @@ export default function Home() {
                 name: userInput.split(' ').slice(0, 5).join(' ') || file?.name || "New Chat",
                 messages: [userMessage],
             };
-            if (finalAiMode === 'deep-research') {
-                const placeholderMessage: Message = {
-                    id: placeholderId,
-                    role: "assistant",
-                    content: '',
-                    state: 'planning',
-                    researchData: { plan: [], scrapedData: [], report: '' }
-                };
-                newChat.messages.push(placeholderMessage);
-            }
+            
+            const placeholderMessage: Message = {
+                id: placeholderId,
+                role: "assistant",
+                content: '',
+                state: finalAiMode === 'deep-research' ? 'planning' : 'in-progress',
+                researchData: finalAiMode === 'deep-research' ? { plan: [], scrapedData: [], report: '' } : undefined,
+            };
+            newChat.messages.push(placeholderMessage);
+            
             setActiveChatId(newChat.id);
             currentChatId = newChat.id;
             newChatCreated = true;
@@ -136,16 +137,16 @@ export default function Home() {
             return prev.map(chat => {
                 if (chat.id === activeChatId) {
                     const updatedMessages = [...chat.messages, userMessage];
-                     if (finalAiMode === 'deep-research') {
-                        const placeholderMessage: Message = {
-                            id: placeholderId,
-                            role: "assistant",
-                            content: '',
-                            state: 'planning',
-                            researchData: { plan: [], scrapedData: [], report: '' }
-                        };
-                        updatedMessages.push(placeholderMessage);
-                    }
+                    
+                    const placeholderMessage: Message = {
+                        id: placeholderId,
+                        role: "assistant",
+                        content: '',
+                        state: finalAiMode === 'deep-research' ? 'planning' : 'in-progress',
+                        researchData: finalAiMode === 'deep-research' ? { plan: [], scrapedData: [], report: '' } : undefined
+                    };
+                    updatedMessages.push(placeholderMessage);
+
                     const updatedChat = {...chat, messages: updatedMessages};
                     currentMessages = updatedChat.messages;
                     return updatedChat;
@@ -157,11 +158,13 @@ export default function Home() {
 
 
     try {
-      const chatHistoryForApi = (currentMessages.slice(0, -1) || []).map(m => ({
-          role: m.role as 'user' | 'assistant' | 'system' | 'tool',
-          content: m.contentForAI || m.content,
-          tool_call_id: m.tool_call_id,
-      }));
+      const chatHistoryForApi = (currentMessages.slice(0, -1) || [])
+          .filter(m => m.state === 'complete') // Ensure only complete messages are sent
+          .map(m => ({
+              role: m.role as 'user' | 'assistant' | 'system' | 'tool',
+              content: m.contentForAI || m.content,
+              tool_call_id: m.tool_call_id,
+          }));
       
       const response = await generateSmartResponse({
           voiceTranscription: contentForAI,
@@ -182,9 +185,7 @@ export default function Home() {
       
       setChats(prev => prev.map(chat => {
            if (chat.id === currentChatId) {
-                const messages = finalAiMode === 'deep-research' 
-                    ? chat.messages.map(m => m.id === placeholderId ? assistantMessage : m)
-                    : [...chat.messages, assistantMessage];
+                const messages = chat.messages.map(m => m.id === placeholderId ? assistantMessage : m);
                 return {...chat, messages };
            }
            return chat;
