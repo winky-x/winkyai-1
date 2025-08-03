@@ -1,4 +1,3 @@
-
 /**
  * @fileOverview This file defines the agents and tools for the multi-agent deep research pipeline.
  * It is not a "use server" file, so it can export objects, functions, and types.
@@ -7,6 +6,8 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import * as cheerio from 'cheerio';
+import type { AIMode } from '@/lib/types';
+
 
 // =================================================================================
 // Schemas and Types
@@ -30,7 +31,7 @@ export const ResearchAgentOutputSchema = z.object({
 export type ResearchAgentOutput = z.infer<typeof ResearchAgentOutputSchema>;
 
 // =================================================================================
-// Helper Functions
+// Helper Functions & Model Logic
 // =================================================================================
 
 export async function scrapeUrl(url: string): Promise<string> {
@@ -42,19 +43,93 @@ export async function scrapeUrl(url: string): Promise<string> {
         const html = await response.text();
         const $ = cheerio.load(html);
         
-        // Remove common non-content elements
         $('script, style, nav, footer, header, aside, .noprint, form, input, button, .sidebar, #sidebar, .footer, #footer, .ad, .advertisement').remove();
-        
-        // Try to find the main content, fall back to body
         const mainContent = $('main').text() || $('#main').text() || $('.main').text() || $('article').text() || $('body').text();
-        
-        // Clean up the text: remove excess whitespace and newlines
-        return mainContent.replace(/\s\s+/g, ' ').trim().substring(0, 5000); // Truncate for now to manage context size
+        return mainContent.replace(/\s\s+/g, ' ').trim().substring(0, 5000);
 
     } catch (error: any) {
         console.error(`Error scraping ${url}:`, error);
         return `Could not scrape content from ${url}. Error: ${error.message}`;
     }
+}
+
+const getOpenRouterKeys = (): string[] => {
+    const keys = Object.keys(process.env)
+        .filter(key => key.startsWith('OPENROUTER_API_KEY_'))
+        .map(key => process.env[key])
+        .filter(Boolean);
+    return keys as string[];
+};
+
+export const MODELS = {
+    research: ["tngtech/deepseek-r1t2-chimera:free", "openrouter/horizon-alpha", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "mistralai/mistral-7b-instruct:free"],
+    code: ["qwen/qwen3-coder:free"],
+    vision: ["qwen/qwen2.5-vl-32b-instruct:free"], 
+    uncensored: ["cognitivecomputations/dolphin-mistral-24b-venice-edition:free", "uncensored/dolphin-mixtral-8x7b:free", "gryphe/mythomax-l2-13b:free"],
+    default: ["tngtech/deepseek-r1t2-chimera:free", "openrouter/horizon-alpha", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "openrouter/cinematika-7b:free"],
+};
+
+export const getBestModelForTask = (query: string, aiMode: AIMode | null): string[] => {
+    if (aiMode) {
+        switch (aiMode) {
+            case 'deep-research': return MODELS.research;
+            case 'code': return MODELS.code;
+            case 'uncensored': return MODELS.uncensored;
+            case 'search': return MODELS.research;
+            case 'vision': return MODELS.vision;
+            default: return MODELS.default;
+        }
+    }
+    
+    const lowerQuery = query.toLowerCase();
+    if (/\b(build|generate|write|create|show me)\s+(code|script)\b/i.test(lowerQuery)) return MODELS.code;
+    if (/\b(explain|why|how does|analyze|research|what is)\b/i.test(lowerQuery)) return MODELS.research;
+    if (/\b(raw|uncensored|be honest|no filter)\b/i.test(lowerQuery)) return MODELS.uncensored;
+
+    return MODELS.default;
+};
+
+export async function fetchWithFallback(models: string[], messages: any[], tools: any[]): Promise<any> {
+    const openRouterKeys = getOpenRouterKeys();
+    if (openRouterKeys.length === 0) {
+        throw new Error("No OpenRouter API keys found. Cannot proceed.");
+    }
+    
+    let lastError: any = null;
+
+    for (const model of models) {
+        const apiKey = openRouterKeys[Math.floor(Math.random() * openRouterKeys.length)];
+        try {
+            const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${apiKey}`,
+                    "Content-Type": "application/json",
+                    "HTTP-Referer": "https://winky.ai",
+                    "X-Title": "WinkyX"
+                },
+                body: JSON.stringify({ model, messages, tools: tools.length ? tools : undefined, stream: false }),
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                 if (data.choices[0].message.tool_calls) {
+                    return data; 
+                }
+                return data.choices[0].message.content;
+
+            } else {
+                const errorBody = await response.text();
+                lastError = new Error(`OpenRouter request failed for model ${model} with status: ${response.status} - ${errorBody}`);
+                console.warn(lastError.message);
+            }
+        } catch (error) {
+            lastError = error;
+            console.warn(`Error calling OpenRouter model ${model}:`, error);
+        }
+    }
+    
+    throw new Error("All OpenRouter models failed to generate a response.");
 }
 
 
@@ -92,10 +167,9 @@ export const googleSearchTool = ai.defineTool({
         const items = searchData.items || [];
 
         if (items.length === 0) {
-            return JSON.stringify({ results: [] });
+            return JSON.stringify([]);
         }
         
-        // Return raw search results for the main flow to process scraping
         return JSON.stringify(items.map((item: any) => ({
             title: item.title,
             link: item.link,
@@ -122,9 +196,7 @@ export const researchPlannerAgent = ai.defineTool({
         queries: z.array(z.string()).describe('An array of 7-10 targeted search queries.'),
     }),
 }, async ({ originalQuery }) => {
-    const { output } = await ai.generate({
-        model: 'googleai/gemini-1.5-flash',
-        prompt: `You are a world-class research analyst. Your job is to take a user's query and break it down into a set of 7-10 diverse and specific search engine queries to gather comprehensive, multi-faceted information.
+    const plannerPrompt = `You are a world-class research analyst. Your job is to take a user's query and break it down into a set of 7-10 diverse and specific search engine queries to gather comprehensive, multi-faceted information.
 
 User Query: "${originalQuery}"
 
@@ -139,14 +211,23 @@ Generate a list of queries that cover different angles:
 - A query for statistical data or reports.
 - A query for expert opinions or interviews.
 
-Return ONLY the JSON object with the "queries" array.`,
-        output: {
-            schema: z.object({
-                queries: z.array(z.string()),
-            }),
-        },
-    });
-    return output || { queries: [originalQuery] };
+Return ONLY the JSON object with the "queries" array.`;
+
+    const messages = [{ role: 'user', content: plannerPrompt }];
+    const modelsToTry = getBestModelForTask(originalQuery, 'deep-research');
+    
+    try {
+        const responseContent = await fetchWithFallback(modelsToTry, messages, []);
+        const parsedResponse = JSON.parse(responseContent);
+        if (parsedResponse && Array.isArray(parsedResponse.queries)) {
+            return { queries: parsedResponse.queries };
+        }
+    } catch (error) {
+         console.error("Error in researchPlannerAgent while calling LLM:", error);
+    }
+   
+    // Fallback if the LLM fails or returns invalid JSON
+    return { queries: [originalQuery] };
 });
 
 

@@ -11,7 +11,14 @@ import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 import type { AIMode } from '@/lib/types';
 import { researchAgent } from '@/ai/flows/research-agent';
-import { googleSearchTool, synthesisAgentPrompt, ResearchAgentOutputSchema, type ResearchAgentOutput } from '@/ai/agents/research-agent';
+import { 
+    googleSearchTool, 
+    synthesisAgentPrompt, 
+    ResearchAgentOutputSchema, 
+    type ResearchAgentOutput,
+    fetchWithFallback,
+    getBestModelForTask
+} from '@/ai/agents/research-agent';
 
 
 // =================================================================================
@@ -40,97 +47,10 @@ const GenerateSmartResponseOutputSchema = z.object({
 });
 export type GenerateSmartResponseOutput = z.infer<typeof GenerateSmartResponseOutputSchema>;
 
-// =================================================================================
-// Helper Functions
-// =================================================================================
-
-// Helper to get OpenRouter keys from environment
-const getOpenRouterKeys = (): string[] => {
-    const keys = Object.keys(process.env)
-        .filter(key => key.startsWith('OPENROUTER_API_KEY_'))
-        .map(key => process.env[key])
-        .filter(Boolean);
-    return keys as string[];
-};
-
 
 // =================================================================================
 // Model Selection and API Calls
 // =================================================================================
-
-const MODELS = {
-    research: ["tngtech/deepseek-r1t2-chimera:free", "openrouter/horizon-alpha", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "mistralai/mistral-7b-instruct:free"],
-    code: ["qwen/qwen3-coder:free"],
-    vision: ["qwen/qwen2.5-vl-32b-instruct:free"], 
-    uncensored: ["cognitivecomputations/dolphin-mistral-24b-venice-edition:free", "uncensored/dolphin-mixtral-8x7b:free", "gryphe/mythomax-l2-13b:free"],
-    default: ["tngtech/deepseek-r1t2-chimera:free", "openrouter/horizon-alpha", "nousresearch/nous-hermes-2-mixtral-8x7b-dpo:free", "openrouter/cinematika-7b:free"],
-};
-
-const getBestModelForTask = (query: string, aiMode: AIMode | null): string[] => {
-    if (aiMode) {
-        switch (aiMode) {
-            case 'deep-research': return MODELS.research;
-            case 'code': return MODELS.code;
-            case 'uncensored': return MODELS.uncensored;
-            case 'search': return MODELS.research;
-            case 'vision': return MODELS.vision;
-            default: return MODELS.default;
-        }
-    }
-    
-    const lowerQuery = query.toLowerCase();
-    if (/\b(build|generate|write|create|show me)\s+(code|script)\b/i.test(lowerQuery)) return MODELS.code;
-    if (/\b(explain|why|how does|analyze|research|what is)\b/i.test(lowerQuery)) return MODELS.research;
-    if (/\b(raw|uncensored|be honest|no filter)\b/i.test(lowerQuery)) return MODELS.uncensored;
-
-    return MODELS.default;
-};
-
-async function fetchWithFallback(models: string[], messages: any[], tools: any[]): Promise<any> {
-    const openRouterKeys = getOpenRouterKeys();
-    if (openRouterKeys.length === 0) {
-        console.warn("No OpenRouter API keys found. Falling back to Gemini.");
-        return callGemini(messages, tools);
-    }
-    
-    let lastError: any = null;
-
-    for (const model of models) {
-        const apiKey = openRouterKeys[Math.floor(Math.random() * openRouterKeys.length)];
-        try {
-            const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-                method: "POST",
-                headers: {
-                    "Authorization": `Bearer ${apiKey}`,
-                    "Content-Type": "application/json",
-                    "HTTP-Referer": "https://winky.ai",
-                    "X-Title": "WinkyX"
-                },
-                body: JSON.stringify({ model, messages, tools: tools.length ? tools : undefined, stream: false }),
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                
-                 if (data.choices[0].message.tool_calls) {
-                    return data; // Return the full response for tool handling
-                }
-                return data.choices[0].message.content;
-
-            } else {
-                const errorBody = await response.text();
-                lastError = new Error(`OpenRouter request failed for model ${model} with status: ${response.status} - ${errorBody}`);
-                console.warn(lastError.message);
-            }
-        } catch (error) {
-            lastError = error;
-            console.warn(`Error calling OpenRouter model ${model}:`, error);
-        }
-    }
-    
-    console.error("All OpenRouter models failed. Falling back to Gemini.", lastError);
-    return callGemini(messages, tools);
-}
 
 async function callGemini(messages: any[], tools: any[]): Promise<string> {
     try {
@@ -208,7 +128,14 @@ async function runStandardGeneration({ voiceTranscription, ultraMode, aiMode, ch
     
     const tools = (aiMode === 'search' || !aiMode) ? [openRouterToolFormat] : [];
     
-    let response = await fetchWithFallback(modelsToTry, messages, tools);
+    let response;
+    try {
+        response = await fetchWithFallback(modelsToTry, messages, tools);
+    } catch (e) {
+        console.warn("OpenRouter failed, falling back to Gemini");
+        response = await callGemini(messages, tools);
+    }
+
 
     // Handle tool calls if the response is an object
     if (typeof response === 'object' && response?.choices?.[0]?.message?.tool_calls) {
@@ -231,9 +158,9 @@ async function runDeepResearch(input: GenerateSmartResponseInput): Promise<Gener
     // Phase 1 & 2: Planning and Parallel Searching/Scraping
     const researchResult = await researchAgent({ query: voiceTranscription });
     
-    // Safety check to prevent crashes if research agent fails
-    if (!researchResult) {
-        console.error("Deep research agent returned no result.");
+    // Safety check for pipeline failure
+    if (!researchResult || !researchResult.scrapedData) {
+        console.error("Deep research agent returned no result or failed to scrape data.");
         return {
             smartResponse: "I'm sorry, but the deep research process failed to retrieve any information. Please try again.",
             researchData: { plan: [], scrapedData: [], report: "Research failed." }
@@ -246,11 +173,18 @@ async function runDeepResearch(input: GenerateSmartResponseInput): Promise<Gener
     const messages = [{ role: 'user', content: synthesisPrompt }];
     const modelsToTry = getBestModelForTask(voiceTranscription, 'deep-research');
     
-    const report = await fetchWithFallback(modelsToTry, messages, []);
+    let report;
+    try {
+        report = await fetchWithFallback(modelsToTry, messages, []);
+    } catch (e: any) {
+        console.error("Deep research synthesis failed:", e.message);
+        report = "I'm sorry, the final step of synthesizing the research failed. Please try again.";
+    }
+
 
     return {
         smartResponse: report,
-        researchData: { ...researchResult, report: report } // Also include the report in researchData for consistency
+        researchData: { ...researchResult, report: report } 
     };
 }
 
@@ -261,7 +195,6 @@ const generateSmartResponseFlow = ai.defineFlow(
     inputSchema: GenerateSmartResponseInputSchema,
     outputSchema: GenerateSmartResponseOutputSchema,
   },
-  // We can't pass the callback through the Genkit flow definition easily, so we'll call the logic directly.
   async (input) => {
      return { smartResponse: "This flow should not be called directly." };
   }
@@ -275,7 +208,6 @@ export async function generateSmartResponse(input: GenerateSmartResponseInput): 
     ...(m.role === 'tool' && { tool_call_id: m.tool_call_id }),
   }));
 
-  // Ensure roles are what OpenRouter expects ('assistant', not 'model')
   const cleanHistory = history.map(h => ({...h, role: h.role === 'model' ? 'assistant' : h.role}));
   
   const flowInput = { ...input, chatHistory: cleanHistory };
