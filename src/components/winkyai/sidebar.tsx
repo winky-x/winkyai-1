@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { ChatSession } from "@/lib/types";
@@ -66,14 +67,14 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                         <Button onClick={onNewChat} className="justify-center w-full" aria-label="New Chat" variant="ghost" size="icon">
                             <Plus className="w-5 h-5" />
                         </Button>
-                         <Link href="/explore" legacyBehavior>
-                            <Button asChild className="justify-center w-full" aria-label="Explore" variant="ghost" size="icon">
-                                <a><Compass className="w-5 h-5" /></a>
+                         <Link href="/explore">
+                            <Button className="justify-center w-full" aria-label="Explore" variant="ghost" size="icon">
+                                <Compass className="w-5 h-5" />
                             </Button>
                         </Link>
-                         <Link href="/settings" legacyBehavior>
-                            <Button asChild className="justify-center w-full" aria-label="Settings" variant="ghost" size="icon">
-                                <a><Settings className="w-5 h-5" /></a>
+                         <Link href="/settings">
+                            <Button className="justify-center w-full" aria-label="Settings" variant="ghost" size="icon">
+                                <Settings className="w-5 h-5" />
                             </Button>
                         </Link>
                     </div>
