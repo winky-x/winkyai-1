@@ -5,7 +5,7 @@ import type { ResearchData } from '@/lib/types';
 import { CheckCircle2 } from 'lucide-react';
 
 type ResearchInProgressProps = {
-  researchData?: ResearchData;
+  researchData?: Partial<ResearchData>;
 };
 
 export function ResearchInProgress({ researchData }: ResearchInProgressProps) {
