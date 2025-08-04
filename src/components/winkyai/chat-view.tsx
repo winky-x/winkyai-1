@@ -205,16 +205,13 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
             let maxHeight;
 
             if (isMobile) {
-                // On mobile, use the visual viewport height to account for the keyboard.
-                // Fallback to window.innerHeight if visualViewport is not available.
                 const availableHeight = viewportHeight || window.innerHeight;
                 maxHeight = availableHeight * 0.4; // 40% of the visible height
             } else {
-                // On desktop, use a percentage of the window height.
                 maxHeight = window.innerHeight * 0.35; // 35% of the window height
             }
             
-            textarea.style.height = 'auto'; // Reset height to recalculate based on content
+            textarea.style.height = 'auto'; // Reset height
             const newHeight = Math.min(textarea.scrollHeight, maxHeight);
             textarea.style.height = `${newHeight}px`;
         }

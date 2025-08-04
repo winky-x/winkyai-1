@@ -49,14 +49,21 @@ export async function scrapeUrl(url: string): Promise<string> {
         const $ = cheerio.load(html);
         
         $('script, style, nav, footer, header, aside, .noprint, form, input, button, .sidebar, #sidebar, .footer, #footer, .ad, .advertisement').remove();
-        const mainContent = $('main').text() || $('#main').text() || $('.main').text() || $('article').text() || $('body').text();
-        return mainContent.replace(/\s\s+/g, ' ').trim().substring(0, 5000);
+        
+        // Try to find the main content area, with fallbacks
+        let mainContent = $('main').text() || $('article').text() || $('.post-content').text() || $('#content').text() || $('body').text();
+        
+        // Clean up the text
+        mainContent = mainContent.replace(/\s\s+/g, ' ').trim();
+        
+        return mainContent.substring(0, 5000);
 
     } catch (error: any) {
         console.error(`Error scraping ${url}:`, error);
         return `Could not scrape content from ${url}. Error: ${error.message}`;
     }
 }
+
 
 const getOpenRouterKeys = (): string[] => {
     const keys = Object.keys(process.env)
@@ -109,14 +116,11 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
         const payload: any = { 
             model, 
             messages: chatMessages, 
-            tools: tools.length ? tools : undefined, 
             stream 
         };
-        if (systemPrompt) {
-            payload.system = systemPrompt;
-        }
-
-        console.log(`[WinkyX Debug] Attempting model: ${model}. Payload:`, JSON.stringify(payload, null, 2));
+        
+        if (tools.length) payload.tools = tools;
+        if (systemPrompt) payload.system = systemPrompt;
 
         try {
             const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -124,8 +128,8 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
                 headers: {
                     "Authorization": `Bearer ${apiKey}`,
                     "Content-Type": "application/json",
-                    "HTTP-Referer": "https://winky.ai",
-                    "X-Title": "WinkyX"
+                    "HTTP-Referer": "https://winky.ai", // Replace with your site URL
+                    "X-Title": "WinkyX" // Replace with your app name
                 },
                 body: JSON.stringify(payload),
             });
@@ -140,19 +144,19 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
             }
 
             const data = await response.json();
-            console.log(`[WinkyX Debug] Success with model: ${model}`);
             
+            // Check for tool calls first
             const toolCalls = data.choices[0].message.tool_calls;
-
-            if (toolCalls && Array.isArray(toolCalls)) {
+            if (toolCalls && Array.isArray(toolCalls) && toolCalls.length > 0) {
                 return { response: data, modelUsed: model, failedModels };
             }
 
+            // If no tool calls, return content
             const content = data.choices[0].message.content;
             return { response: content, modelUsed: model, failedModels };
 
         } catch (error: any) {
-            console.warn(`[WinkyX Debug] Failed model: ${model}. Error:`, error.message);
+            console.warn(`[WinkyX] Model failed: ${model}. Error:`, error.message);
             failedModels.push(model);
         }
     }
@@ -246,7 +250,8 @@ Return ONLY the JSON object with the "queries" array.`;
     
     try {
         const { response } = await fetchWithFallback(modelsToTry, messages, []);
-        const parsedResponse = JSON.parse(response);
+        // Handle cases where the response might be a string that needs parsing
+        const parsedResponse = typeof response === 'string' ? JSON.parse(response) : response;
         if (parsedResponse && Array.isArray(parsedResponse.queries)) {
             return { queries: parsedResponse.queries };
         }

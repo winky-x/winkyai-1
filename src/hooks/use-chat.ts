@@ -36,6 +36,8 @@ export function useChat() {
   useEffect(() => {
     if (chats.length > 0) {
       localStorage.setItem("chatHistory", JSON.stringify(chats));
+    } else {
+      localStorage.removeItem("chatHistory");
     }
   }, [chats]);
   
@@ -85,11 +87,10 @@ export function useChat() {
       
       let currentChatId = activeChatId;
       // The chat history that will be sent to the AI.
-      // We must strip out any complex objects that are not serializable, like the `file` object.
+      // Omit the 'file' and other client-side-only properties.
       const serializableHistory = (activeChat?.messages || [])
         .filter(m => m.state === 'complete')
-        .map(({ file, ...rest }) => rest); // Destructure to omit the 'file' property
-
+        .map(({ id, file, state, ...rest }) => rest);
       
       if (!currentChatId) {
         const newChat: ChatSession = {
@@ -119,12 +120,17 @@ export function useChat() {
         const responseStream = await generateSmartResponseStream({
           voiceTranscription: contentForAI || userInput,
           ultraMode: finalAiMode === 'deep-research',
-          chatHistory: serializableHistory,
+          chatHistory: serializableHistory as any, // Cast as any to match server schema after stripping fields
           aiMode: finalAiMode,
         });
 
-        if (!responseStream) {
-            throw new Error("The AI service returned an empty response.");
+        if (!responseStream || !responseStream.body) {
+            throw new Error("The AI service returned an empty response stream.");
+        }
+        
+        if (!responseStream.ok) {
+            const errorData = await responseStream.json();
+            throw new Error(errorData.details || errorData.error || "An unknown error occurred from the AI service.");
         }
 
         // Deep research returns a single JSON object, not a stream of text.
@@ -174,7 +180,7 @@ export function useChat() {
                             }));
                         }
                     } catch (e) {
-                        console.error("Failed to parse stream chunk:", e);
+                        console.warn("Failed to parse stream chunk:", e, "Chunk:", line);
                     }
                 }
             }
@@ -211,4 +217,3 @@ export function useChat() {
     handleMessageSubmit,
   };
 }
-

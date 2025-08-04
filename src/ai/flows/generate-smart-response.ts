@@ -2,13 +2,13 @@
 'use server';
 
 /**
- * @fileOverview This file defines a Genkit flow for generating smart and contextually relevant responses based on user voice input.
- * It integrates with OpenRouter for multi-model support and includes fallback logic to Gemini.
- * It also features a multi-agent deep research pipeline.
+ * @fileOverview This file defines a Genkit flow for generating smart and contextually relevant responses.
+ * It uses a robust, rewritten architecture to prioritize OpenRouter models and fall back to Gemini,
+ * with unified tool handling and clear API key validation.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'zod';
 import type { AIMode, Message, ModelUsage } from '@/lib/types';
 import { researchAgent } from '@/ai/flows/research-agent';
 import { 
@@ -25,13 +25,9 @@ import {
 // =================================================================================
 
 const GenerateSmartResponseInputSchema = z.object({
-  voiceTranscription: z
-    .string()
-    .describe("The transcribed text from the user's voice input."),
-  ultraMode: z
-    .boolean()
-    .describe('Whether the response should be in superintelligent mode.'),
-  aiMode: z.nullable(z.string()).describe('The selected AI mode which determines the model.'),
+  voiceTranscription: z.string(),
+  ultraMode: z.boolean(),
+  aiMode: z.nullable(z.string()),
   chatHistory: z.array(z.object({
     id: z.string(),
     role: z.enum(['user', 'assistant', 'system', 'tool']),
@@ -39,16 +35,16 @@ const GenerateSmartResponseInputSchema = z.object({
     contentForAI: z.string().optional().nullable(),
     aiMode: z.optional(z.string()),
     tool_call_id: z.string().optional(),
-    tool_calls: z.optional(z.any()),
+    tool_calls: z.any().optional(), // Use z.any() for flexibility
     state: z.string().optional(),
-    researchData: z.optional(z.any()),
-    modelUsage: z.optional(z.any()),
-  })).describe('The past conversation history.'),
+    researchData: z.any().optional(),
+    modelUsage: z.any().optional(),
+  })),
 });
 export type GenerateSmartResponseInput = z.infer<typeof GenerateSmartResponseInputSchema>;
 
 const GenerateSmartResponseOutputSchema = z.object({
-  smartResponse: z.string().describe('The generated smart response.'),
+  smartResponse: z.string(),
   researchData: z.optional(ResearchAgentOutputSchema),
   modelUsage: z.optional(z.object({
     modelUsed: z.string(),
@@ -71,11 +67,10 @@ async function callGemini(messages: any[], stream = false): Promise<{ response: 
         const systemPrompt = messages.find(m => m.role === 'system')?.content || "You are WinkyX, a helpful AI assistant.";
         const geminiMessages = messages.filter(msg => msg.role !== 'system');
 
-        const genkitHistory = geminiMessages
-            .map(msg => ({
-                ...msg,
-                role: msg.role === 'assistant' ? 'model' : 'user',
-            }));
+        const genkitHistory = geminiMessages.map(msg => ({
+            ...msg,
+            role: msg.role === 'assistant' ? 'model' : 'user',
+        }));
 
         const { stream: genkitStream, response: genkitResponse } = ai.generateStream({
             model: 'googleai/gemini-1.5-flash',
@@ -89,7 +84,7 @@ async function callGemini(messages: any[], stream = false): Promise<{ response: 
                   { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
                   { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
                 ],
-              },
+            },
         });
         
         if (stream) {
@@ -103,14 +98,16 @@ async function callGemini(messages: any[], stream = false): Promise<{ response: 
                   if (value.text) {
                      controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ text: value.text })}\n\n`));
                   }
-                  if(value.toolCalls) {
-                     // This part is tricky with streams. For now, we'll handle tool calls after the stream for simplicity.
-                     // A more advanced implementation might handle this differently.
-                  }
                 }
               },
             });
-            return { response: await genkitResponse, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [], stream: webStream };
+            // We await the response to handle potential tool calls even in streaming mode
+            const finalResponse = await genkitResponse;
+            if (finalResponse?.output?.toolCalls && finalResponse.output.toolCalls.length > 0) {
+                 return { response: finalResponse, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [], stream: webStream };
+            }
+
+            return { response: null, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [], stream: webStream };
         }
 
         const output = (await genkitResponse).output;
@@ -149,30 +146,33 @@ function getSystemPrompt(aiMode: AIMode | null, ultraMode: boolean): string {
 
 function cleanHistoryForApi(chatHistory: Message[]): any[] {
   return chatHistory.map(m => {
+    // Basic structure
     let message: any = {
       role: m.role,
-      content: m.contentForAI || m.content || "",
+      content: m.contentForAI || m.content || null,
     };
 
+    // Handle assistant messages with tool calls
     if (m.role === 'assistant' && (m as any).tool_calls) {
         message.tool_calls = (m as any).tool_calls;
-        message.content = (m as any).tool_calls ? null : message.content;
-    }
-    if (m.role === 'tool') {
-        message.tool_call_id = m.tool_call_id;
-        message.name = (m as any).name;
+        // OpenRouter expects content to be null if there are tool_calls
+        message.content = null; 
     }
     
-    if(m.role === 'user' && !message.content) {
-        return null;
+    // Handle tool response messages
+    if (m.role === 'tool') {
+        message.tool_call_id = m.tool_call_id;
+        // The 'name' property is not part of the standard tool message format for OpenRouter
+        // It's implicitly linked by tool_call_id.
     }
-     if (m.role === 'assistant' && !message.content && !message.tool_calls) {
-        return null;
-    }
-
-
+    
+    // Filter out invalid messages
+    if (m.role === 'user' && !message.content) return null;
+    if (m.role === 'assistant' && !message.content && !message.tool_calls) return null;
+    if (m.role === 'tool' && !message.content) return null;
+    
     return message;
-  }).filter(Boolean);
+  }).filter(Boolean); // Remove null entries
 }
 
 
@@ -209,40 +209,27 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
         try {
             responseResult = await fetchWithFallback(modelsToTry, messages, tools, stream);
         } catch (e) {
-            console.warn("OpenRouter failed, falling back to Gemini");
+            console.warn("OpenRouter failed, falling back to Gemini:", e);
             responseResult = await callGemini(messages, stream);
         }
     } else {
         responseResult = await callGemini(messages, stream);
     }
 
-
     let { response, modelUsed, failedModels, stream: responseStream } = responseResult;
-    const modelUsage: ModelUsage = { modelUsed, failedModels };
+    let modelUsage: ModelUsage = { modelUsed, failedModels };
 
-    if (responseStream && !hasOpenRouterKey) {
-        // Handling Gemini streaming with potential tool calls
-        const finalResponse = response?.output;
-        if (finalResponse?.toolCalls && finalResponse.toolCalls.length > 0) {
-             const toolCall = finalResponse.toolCalls[0];
-             if (toolCall.name === 'googleSearch') {
-                const toolResult = await googleSearchTool(toolCall.args);
-                messages.push({ role: 'assistant', tool_calls: [{ id: toolCall.name, type: 'function', function: { name: toolCall.name, arguments: JSON.stringify(toolCall.args) }}]});
-                messages.push({ role: 'tool', tool_call_id: toolCall.name, name: toolCall.name, content: toolResult });
-                
-                const followupResult = await callGemini(messages, stream);
-                return { modelUsage: { modelUsed: followupResult.modelUsed, failedModels: followupResult.failedModels }, stream: followupResult.stream };
-            }
-        }
-        return { modelUsage, stream: responseStream };
+    // Unified Tool Handling
+    let toolCalls = response?.choices?.[0]?.message?.tool_calls;
+
+    // Gemini tool call format is different, so we adapt it
+    if (modelUsed.includes('gemini') && response?.output?.toolCalls) {
+        toolCalls = response.output.toolCalls.map((tc: any) => ({
+            id: tc.name, // Gemini doesn't provide a unique ID, so we use the name
+            type: 'function',
+            function: { name: tc.name, arguments: JSON.stringify(tc.args) }
+        }));
     }
-    
-    if (responseStream && hasOpenRouterKey) {
-        return { modelUsage, stream: responseStream };
-    }
-
-
-    const toolCalls = response?.choices?.[0]?.message?.tool_calls;
 
     if (toolCalls && Array.isArray(toolCalls) && toolCalls.length > 0) {
         const toolCall = toolCalls[0];
@@ -257,23 +244,34 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
             messages.push({ role: 'assistant', tool_calls: toolCalls });
             messages.push({ role: 'tool', tool_call_id: toolCall.id, name: toolCall.function.name, content: toolResult });
 
+            // Call again with the tool result
             let followupResult;
             if (hasOpenRouterKey) {
                 try {
                     followupResult = await fetchWithFallback(modelsToTry, messages, [], stream);
                 } catch (e) {
-                    console.warn("OpenRouter followup failed, falling back to Gemini");
+                    console.warn("OpenRouter followup failed, falling back to Gemini", e);
                     followupResult = await callGemini(messages, stream);
                 }
             } else {
                 followupResult = await callGemini(messages, stream);
             }
+            
+            modelUsage = { 
+                modelUsed: followupResult.modelUsed, 
+                failedModels: [...failedModels, ...(followupResult.failedModels || [])] 
+            };
 
-            if (followupResult.stream) {
-                 return { modelUsage: { modelUsed: followupResult.modelUsed, failedModels: followupResult.failedModels }, stream: followupResult.stream };
+            if (stream) {
+                 return { modelUsage, stream: followupResult.stream };
             }
-            return { response: followupResult.response, modelUsage: { modelUsed: followupResult.modelUsed, failedModels: followupResult.failedModels } };
+            return { response: followupResult.response, modelUsage };
         }
+    }
+    
+    // Handle regular streaming / response
+    if (stream) {
+        return { modelUsage, stream: responseStream };
     }
     
     return { response, modelUsage };
@@ -309,7 +307,6 @@ async function runDeepResearch(input: GenerateSmartResponseInput): Promise<Gener
         modelUsage = { modelUsed: 'N/A', failedModels: modelsToTry };
     }
 
-
     return {
         smartResponse: report,
         researchData: { ...researchResult, report: report },
@@ -317,33 +314,18 @@ async function runDeepResearch(input: GenerateSmartResponseInput): Promise<Gener
     };
 }
 
-
-const generateSmartResponseFlow = ai.defineFlow(
-  {
-    name: 'generateSmartResponseFlow',
-    inputSchema: GenerateSmartResponseInputSchema,
-    outputSchema: GenerateSmartResponseOutputSchema,
-  },
-  async (input) => {
-     return { smartResponse: "This flow should not be called directly. Use the streaming version." };
-  }
-);
-
-
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
-  const flowInput = { ...input };
-  
   try {
     if (input.aiMode === 'deep-research') {
-        return await runDeepResearch(flowInput);
+        return await runDeepResearch(input);
     }
-    const { response, modelUsage } = await runStandardGeneration(flowInput);
+    const { response, modelUsage } = await runStandardGeneration(input);
     return { smartResponse: response!, modelUsage };
 
   } catch (error: any) {
     console.error(`[WinkyX Catastrophic Failure] All models failed. Error: ${error.message}`);
     return {
-        smartResponse: "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.",
+        smartResponse: "I apologize, but all AI models, including the final fallback, failed to generate a response. This may be due to a configuration issue or a temporary service outage. Please check your API keys and try again later.",
         modelUsage: { modelUsed: "None", failedModels: getBestModelForTask(input.voiceTranscription, input.aiMode) }
     };
   }
@@ -361,7 +343,7 @@ export const generateSmartResponseStream = ai.defineFlow(
     const hasGeminiKey = !!process.env.GEMINI_API_KEY;
 
     if (!hasOpenRouterKey && !hasGeminiKey) {
-        throw new Error("No API keys configured for AI providers. Please set either OPENROUTER_API_KEY or GEMINI_API_KEY in your environment.");
+        throw new Error("No API keys configured. Please set either OPENROUTER_API_KEY_... or GEMINI_API_KEY in your environment.");
     }
 
     if (input.aiMode === 'deep-research') {
@@ -374,12 +356,27 @@ export const generateSmartResponseStream = ai.defineFlow(
     try {
         const { stream } = await runStandardGeneration(input, true);
         if (!stream) {
+            // This case should be handled by the fallback logic inside runStandardGeneration now.
+            // But as a failsafe:
             throw new Error("I apologize, but all AI models failed to generate a response stream. Please try again later.");
         }
-        return stream;
+        return new Response(stream, {
+            headers: {
+                'Content-Type': 'text/event-stream',
+                'Cache-Control': 'no-cache',
+                'Connection': 'keep-alive',
+            },
+        });
     } catch (error: any) {
         console.error(`[WinkyX Stream Failure] Error in generateSmartResponseStream: ${error.message}`);
-        throw error;
+        // Return a structured error to the client
+        return new Response(JSON.stringify({
+            error: "An unexpected error occurred while generating the response.",
+            details: error.message
+        }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' }
+        });
     }
   }
 );
