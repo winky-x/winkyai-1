@@ -4,11 +4,13 @@
 import { useState, useEffect, useCallback } from "react";
 import type { ChatSession, Message, AIMode, HandleMessageSubmitParams } from "@/lib/types";
 import { generateSmartResponseStream } from "@/ai/flows/generate-smart-response";
+import { useToast } from "./use-toast";
 
 export function useChat() {
   const [chats, setChats] = useState<ChatSession[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const { toast } = useToast();
 
   // Load from localStorage
   useEffect(() => {
@@ -16,9 +18,8 @@ export function useChat() {
     if (savedChats) {
       try {
         const parsedChats: ChatSession[] = JSON.parse(savedChats);
-        // Add validation to prevent crashes from corrupted data
         const sanitizedChats = parsedChats
-          .filter(chat => chat && Array.isArray(chat.messages)) // <-- FIX: Ensure chat and chat.messages are valid
+          .filter(chat => chat && Array.isArray(chat.messages))
           .map(chat => ({
             ...chat,
             messages: chat.messages.map(msg => ({ ...msg, state: msg.state || 'complete' }))
@@ -26,7 +27,6 @@ export function useChat() {
         setChats(sanitizedChats);
       } catch (e) {
         console.error("Failed to parse chats from localStorage", e);
-        // If parsing fails, clear the corrupted history
         localStorage.removeItem("chatHistory");
       }
     }
@@ -84,7 +84,7 @@ export function useChat() {
       };
       
       let currentChatId = activeChatId;
-      const chatHistory = activeChat?.messages || [];
+      const chatHistory = activeChat?.messages.filter(m => m.state === 'complete') || [];
       
       if (!currentChatId) {
         const newChat: ChatSession = {
@@ -114,13 +114,14 @@ export function useChat() {
         const responseStream = await generateSmartResponseStream({
           voiceTranscription: contentForAI || userInput,
           ultraMode: finalAiMode === 'deep-research',
-          chatHistory: chatHistory.filter(m => m.state === 'complete'),
+          chatHistory: chatHistory,
           aiMode: finalAiMode,
         });
 
         const reader = responseStream.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+        let finalResponseData: any = {};
 
         while (true) {
           const { done, value } = await reader.read();
@@ -128,23 +129,21 @@ export function useChat() {
 
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n\n');
-          buffer = lines.pop() || ""; // Keep the last, possibly incomplete, line
+          buffer = lines.pop() || "";
 
           for (const line of lines) {
             if (line.startsWith('data: ')) {
                 try {
                     const json = JSON.parse(line.substring(6));
-                    // Handle deep research non-streamed response
+                    
                     if (json.smartResponse) {
+                         finalResponseData = json;
                          updateMessage(currentChatId!, assistantMessageId, { 
                             content: json.smartResponse,
                             researchData: json.researchData,
-                            modelUsage: json.modelUsage,
-                            state: 'complete'
                          });
-                         return;
+                         break; // Exit loop for deep research
                     }
-                    // Handle streaming text
                     if (json.text) {
                          setChats(prev => prev.map(chat => {
                             if (chat.id === currentChatId) {
@@ -167,25 +166,19 @@ export function useChat() {
             }
           }
         }
-
-        const finalState = await (async () => {
-            let finalChat;
-            setChats(prev => {
-                finalChat = prev.find(c => c.id === currentChatId);
-                return prev;
-            });
-            return finalChat;
-        })();
-        
-        const finalAssistantMessage = finalState?.messages.find(m => m.id === assistantMessageId);
         
         updateMessage(currentChatId!, assistantMessageId, { 
             state: 'complete',
-            modelUsage: finalAssistantMessage?.modelUsage || { modelUsed: "google/gemini-1.5-flash", failedModels: [] }
+            modelUsage: finalResponseData.modelUsage || { modelUsed: "google/gemini-1.5-flash", failedModels: [] }
         });
 
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error generating response:", error);
+        toast({
+          variant: 'destructive',
+          title: 'An error occurred.',
+          description: error.message || 'Failed to get a response from the AI.',
+        });
         updateMessage(currentChatId!, assistantMessageId, {
             content: "An error occurred while generating the response.",
             state: 'complete'
@@ -194,7 +187,7 @@ export function useChat() {
         setIsGenerating(false);
       }
     },
-    [activeChatId, activeChat?.messages, appendMessage, updateMessage]
+    [activeChatId, activeChat?.messages, appendMessage, updateMessage, toast]
   );
 
   return {

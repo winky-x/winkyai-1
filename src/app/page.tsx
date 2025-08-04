@@ -18,7 +18,6 @@ export default function Home() {
 
   const {
     chats,
-    setChats,
     activeChat,
     setActiveChatId,
     isGenerating,
@@ -73,7 +72,7 @@ export default function Home() {
     if (file) {
         try {
             const { extractedText } = await extractTextFromFile({ fileDataUri: file.data });
-            contentForAI = `File: ${file.name}\n\n${extractedText}\n\n${userInput}`;
+            contentForAI = `File: ${file.name}\n\n${extractedText}\n\n${userInput || ''}`;
         } catch (error) {
             toast({ variant: "destructive", title: "File Processing Error" });
             setIsGenerating(false);
@@ -82,6 +81,7 @@ export default function Home() {
     }
     
     await originalHandleMessageSubmit({ userInput: contentForDisplay, contentForAI, aiMode, file, isCodeMode, isUncensoredMode });
+    setIsGenerating(false);
 
   }, [originalHandleMessageSubmit, setIsGenerating, toast]);
 

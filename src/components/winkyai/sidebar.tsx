@@ -24,7 +24,6 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
     const sidebarVariants = {
         open: { width: 260, minWidth: 260, opacity: 1, transition: { type: "spring", stiffness: 300, damping: 30 } },
         closed: { width: 80, minWidth: 80, opacity: 1, transition: { type: "spring", stiffness: 300, damping: 30 } },
-        mobileClosed: { width: 0, minWidth: 0, opacity: 0, transition: { duration: 0.3 } }
     };
     const contentVariants = {
         open: { opacity: 1, x: 0, transition: { delay: 0.1, duration: 0.2 } },

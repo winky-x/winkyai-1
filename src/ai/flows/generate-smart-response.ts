@@ -177,7 +177,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
         { role: 'system', content: systemPrompt },
         ...cleanedHistory,
         { role: 'user', content: voiceTranscription },
-    ].filter(m => m.content || m.tool_calls); 
+    ].filter(m => m.content || (m.tool_calls && m.tool_calls.length > 0)); 
     
     const modelsToTry = getBestModelForTask(voiceTranscription, aiMode);
     
@@ -210,7 +210,6 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
     if (typeof response === 'object' && response?.choices?.[0]?.message?.tool_calls) {
         const toolCall = response.choices[0].message.tool_calls[0];
 
-        // This is a critical check to prevent crashes on null tool_calls
         if (!toolCall) {
              return { response: "The AI tried to use a tool but failed. Please try again.", modelUsage };
         }
@@ -219,7 +218,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
             const toolArgs = JSON.parse(toolCall.function.arguments);
             const toolResult = await googleSearchTool({ query: toolArgs.query });
             
-            messages.push(response.choices[0].message); // Add the assistant's tool_call message
+            messages.push(response.choices[0].message);
             messages.push({ role: 'tool', tool_call_id: toolCall.id, content: toolResult });
 
             try {
@@ -322,11 +321,10 @@ export const generateSmartResponseStream = ai.defineFlow(
     try {
         if (input.aiMode === 'deep-research') {
              const result = await runDeepResearch(input);
-             // Deep research does not support streaming, so we emulate it.
              return new ReadableStream({
                 start(controller) {
-                    const encoded = new TextEncoder().encode(JSON.stringify(result));
-                    controller.enqueue(`data: ${JSON.stringify(result)}\n\n`);
+                    const encoded = new TextEncoder().encode(`data: ${JSON.stringify(result)}\n\n`);
+                    controller.enqueue(encoded);
                     controller.close();
                 }
              });
