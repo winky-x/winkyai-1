@@ -320,19 +320,19 @@ const YuvrajDialog = () => (
                 <ThemeLogo />
                 About the Creator
             </DialogTitle>
-            <DialogDescription className="pt-4 text-left">
-                <p className="font-semibold text-foreground">Yuvraj Chandra</p>
-                <p className="text-sm text-muted-foreground">Class 8th H, Police DAV School</p>
-                <p className="mt-4">
+             <div className="text-sm text-muted-foreground pt-4 text-left">
+                <div className="font-semibold text-foreground">Yuvraj Chandra</div>
+                <div className="text-sm text-muted-foreground">Class 8th H, Police DAV School</div>
+                <div className="mt-4">
                     This AI chat application, WinkyAI, was built by me, a 13-year-old developer with a passion for coding and artificial intelligence.
-                </p>
-                <p className="mt-2">
+                </div>
+                <div className="mt-2">
                     Building this app took countless hours of learning, debugging, and experimenting with technologies like Next.js, Tailwind CSS, and Google's Generative AI. I wanted to create something that was not only functional but also fast, beautiful, and intelligent.
-                </p>
-                <p className="mt-2">
+                </div>
+                <div className="mt-2">
                     Thanks for checking out my project!
-                </p>
-            </DialogDescription>
+                </div>
+            </div>
         </DialogHeader>
     </DialogContent>
 );
