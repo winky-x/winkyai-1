@@ -38,7 +38,7 @@ const GenerateSmartResponseInputSchema = z.object({
     role: z.enum(['user', 'assistant', 'system', 'tool']),
     content: z.string().nullable(),
     contentForAI: z.string().optional().nullable(),
-    file: z.optional(z.any()),
+    // File is a client-side only property, so it's not expected here.
     aiMode: z.optional(z.string()),
     tool_call_id: z.string().optional(),
     tool_calls: z.optional(z.any()),
@@ -157,8 +157,8 @@ function cleanHistoryForApi(chatHistory: Message[]): any[] {
         message.name = (m as any).name;
     }
     
-    // Do not include empty user messages unless there's a file
-    if(m.role === 'user' && !message.content && !m.file) {
+    // Do not include empty user messages.
+    if(m.role === 'user' && !message.content) {
         return null;
     }
 
@@ -208,8 +208,10 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
         return { modelUsage, stream: responseStream };
     }
     
-    if (typeof response === 'object' && response?.choices?.[0]?.message?.tool_calls) {
-        const toolCall = response.choices[0].message.tool_calls[0];
+    // Handle the case where the model returns tool_calls: null
+    const toolCalls = response?.choices?.[0]?.message?.tool_calls;
+    if (typeof response === 'object' && toolCalls && Array.isArray(toolCalls) && toolCalls.length > 0) {
+        const toolCall = toolCalls[0];
 
         if (!toolCall || !toolCall.function) {
              return { response: "The AI tried to use a tool but failed. Please try again.", modelUsage };
@@ -324,30 +326,23 @@ export const generateSmartResponseStream = ai.defineFlow(
     outputSchema: z.any(),
   },
   async (input) => {
-    try {
-        if (input.aiMode === 'deep-research') {
-             const result = await runDeepResearch(input);
-             return new Response(JSON.stringify(result), {
-                headers: { 'Content-Type': 'application/json' },
-             });
-        }
-        
-        const { stream } = await runStandardGeneration(input, true);
-        if (!stream) {
-             throw new Error("Stream could not be generated. All models may have failed.");
-        }
-        return stream;
-
-    } catch (error: any) {
-        console.error(`[WinkyX Catastrophic Failure] Streaming flow failed. Error: ${error.message}`);
-        const errorPayload = {
-            smartResponse: "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.",
-            modelUsage: { modelUsed: "None", failedModels: getBestModelForTask(input.voiceTranscription, input.aiMode) }
-        };
-        return new Response(JSON.stringify(errorPayload), {
-            headers: { 'Content-Type': 'application/json' },
-            status: 500
+    
+    if (input.aiMode === 'deep-research') {
+        const result = await runDeepResearch(input);
+        return new Response(JSON.stringify(result), {
+           headers: { 'Content-Type': 'application/json' },
         });
     }
+
+    // For all other modes, we expect a stream.
+    const { stream } = await runStandardGeneration(input, true);
+    if (!stream) {
+        // This is a critical failure case. If we don't have a stream, we must throw an error.
+        // This prevents the client from trying to read from a null/undefined stream and crashing.
+        console.error("[WinkyX Catastrophic Failure] Streaming flow failed to generate a stream.");
+        throw new Error("I apologize, but all AI models failed to generate a response stream. Please try again later.");
+    }
+    return stream;
   }
 );
+

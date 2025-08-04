@@ -84,7 +84,12 @@ export function useChat() {
       };
       
       let currentChatId = activeChatId;
-      const chatHistory = activeChat?.messages.filter(m => m.state === 'complete') || [];
+      // The chat history that will be sent to the AI.
+      // We must strip out any complex objects that are not serializable, like the `file` object.
+      const serializableHistory = (activeChat?.messages || [])
+        .filter(m => m.state === 'complete')
+        .map(({ file, ...rest }) => rest); // Destructure to omit the 'file' property
+
       
       if (!currentChatId) {
         const newChat: ChatSession = {
@@ -114,7 +119,7 @@ export function useChat() {
         const responseStream = await generateSmartResponseStream({
           voiceTranscription: contentForAI || userInput,
           ultraMode: finalAiMode === 'deep-research',
-          chatHistory: chatHistory,
+          chatHistory: serializableHistory,
           aiMode: finalAiMode,
         });
 
@@ -206,3 +211,4 @@ export function useChat() {
     handleMessageSubmit,
   };
 }
+
