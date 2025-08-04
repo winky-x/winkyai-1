@@ -122,6 +122,7 @@ export function useChat() {
             throw new Error("The AI service returned an empty response.");
         }
 
+        // Deep research returns a single JSON object, not a stream of text.
         if (finalAiMode === 'deep-research') {
             const result = await responseStream.json();
             updateMessage(currentChatId, assistantMessageId, {
@@ -130,48 +131,50 @@ export function useChat() {
                 modelUsage: result.modelUsage,
                 state: 'complete'
             });
-        } else {
-            const reader = responseStream.getReader();
-            const decoder = new TextDecoder();
-            let buffer = "";
+            return;
+        }
 
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
+        // Handle standard text streaming
+        const reader = responseStream.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
 
-                buffer += decoder.decode(value, { stream: true });
-                
-                const lines = buffer.split('\n\n');
-                buffer = lines.pop() || "";
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
 
-                for (const line of lines) {
-                    if (line.startsWith('data: ')) {
-                        try {
-                            const json = JSON.parse(line.substring(6));
-                            if (json.text) {
-                                setChats(prev => prev.map(chat => {
-                                    if (chat.id === currentChatId) {
-                                        return {
-                                            ...chat,
-                                            messages: chat.messages.map(msg => {
-                                                if (msg.id === assistantMessageId) {
-                                                    return {...msg, content: (msg.content || '') + json.text, state: 'in-progress' };
-                                                }
-                                                return msg;
-                                            })
-                                        }
+            buffer += decoder.decode(value, { stream: true });
+            
+            const lines = buffer.split('\n\n');
+            buffer = lines.pop() || "";
+
+            for (const line of lines) {
+                if (line.startsWith('data: ')) {
+                    try {
+                        const json = JSON.parse(line.substring(6));
+                        if (json.text) {
+                            setChats(prev => prev.map(chat => {
+                                if (chat.id === currentChatId) {
+                                    return {
+                                        ...chat,
+                                        messages: chat.messages.map(msg => {
+                                            if (msg.id === assistantMessageId) {
+                                                return {...msg, content: (msg.content || '') + json.text, state: 'in-progress' };
+                                            }
+                                            return msg;
+                                        })
                                     }
-                                    return chat;
-                                }));
-                            }
-                        } catch (e) {
-                            console.error("Failed to parse stream chunk:", e);
+                                }
+                                return chat;
+                            }));
                         }
+                    } catch (e) {
+                        console.error("Failed to parse stream chunk:", e);
                     }
                 }
             }
-             updateMessage(currentChatId, assistantMessageId, { state: 'complete' });
         }
+         updateMessage(currentChatId, assistantMessageId, { state: 'complete' });
 
       } catch (error: any) {
         console.error("Error generating response:", error);
@@ -181,7 +184,7 @@ export function useChat() {
           description: error.message || 'Failed to get a response from the AI.',
         });
         updateMessage(currentChatId, assistantMessageId, {
-            content: "An error occurred while generating the response.",
+            content: "I'm sorry, but an unexpected error occurred. Please try again.",
             state: 'complete'
         });
       } finally {

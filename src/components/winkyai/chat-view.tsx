@@ -476,7 +476,7 @@ export function ChatView({
                     <Menu />
                 </Button>
             </div>
-             <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center">
+             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
                 <div className="flex items-baseline gap-2 whitespace-nowrap">
                     <h1 className="font-semibold text-lg">WinkyAI</h1>
                     {!activeChat && (
