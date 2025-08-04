@@ -14,7 +14,7 @@ import { FilePreview } from "./file-preview";
 import useVisualViewportResize from "@/hooks/use-visual-viewport-resize";
 import { TooltipWrapper } from "./tooltip-wrapper";
 import { Badge } from "@/components/ui/badge";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 
 declare global {
   interface Window {
@@ -437,7 +437,12 @@ export function ChatView({
       className="flex flex-col flex-1 bg-background"
       style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
     >
-        <header className="p-2 flex items-center justify-between border-b flex-shrink-0">
+        <motion.header
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+            className="p-2 flex items-center justify-between border-b flex-shrink-0"
+        >
              <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden" aria-label="Toggle sidebar">
                 <Menu />
             </Button>
@@ -447,28 +452,38 @@ export function ChatView({
             <Button variant="ghost" size="icon" onClick={onNewChat} aria-label="New Chat">
                 <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" className="fill-foreground"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
             </Button>
-        </header>
+        </motion.header>
 
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
           {!activeChat ? (
             <ChatEmptyState heading={welcomeHeading} />
           ) : (
             <div className="max-w-none">
-            {activeChat.messages.map((message) => (
-                <ChatMessage 
-                    key={message.id} 
-                    message={message} 
-                    onSpeak={() => onSpeak(message.content || "")}
-                    onRegenerate={handleRegenerate}
-                />
-            ))}
+            <AnimatePresence initial={false}>
+                {activeChat.messages.map((message) => (
+                    <ChatMessage 
+                        key={message.id} 
+                        message={message} 
+                        onSpeak={() => onSpeak(message.content || "")}
+                        onRegenerate={handleRegenerate}
+                    />
+                ))}
+            </AnimatePresence>
             </div>
           )}
         </main>
         
-        <div className="px-4 pb-4 md:pb-6 flex-shrink-0 bg-gradient-to-t from-background via-background/80 to-transparent">
-            <ChatInput {...chatInputProps} />
-        </div>
+        <AnimatePresence>
+            <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                className="px-4 pb-4 md:pb-6 flex-shrink-0 bg-gradient-to-t from-background via-background/80 to-transparent"
+            >
+                <ChatInput {...chatInputProps} />
+            </motion.div>
+        </AnimatePresence>
       </div>
   );
 }

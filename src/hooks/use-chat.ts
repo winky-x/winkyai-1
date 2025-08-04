@@ -123,12 +123,35 @@ export function useChat() {
         const decoder = new TextDecoder();
         let buffer = "";
         let finalResponseData: any = {};
+        let isFirstChunk = true;
 
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
           buffer += decoder.decode(value, { stream: true });
+
+          // Special handling for deep-research which sends a single JSON object.
+          if (isFirstChunk && aiMode === 'deep-research') {
+             try {
+                const parsed = JSON.parse(buffer.replace(/^data: /, '').trim());
+                 if (parsed.smartResponse) {
+                     finalResponseData = parsed;
+                      updateMessage(currentChatId!, assistantMessageId, {
+                          content: parsed.smartResponse,
+                          researchData: parsed.researchData,
+                          modelUsage: parsed.modelUsage
+                      });
+                      // End the loop as we have the full response
+                      break; 
+                 }
+             } catch(e) {
+                // Not a full JSON object yet, continue buffering
+             }
+          }
+          
+          isFirstChunk = false;
+          
           const lines = buffer.split('\n\n');
           buffer = lines.pop() || "";
 
@@ -137,14 +160,6 @@ export function useChat() {
                 try {
                     const json = JSON.parse(line.substring(6));
                     
-                    if (json.smartResponse) {
-                         finalResponseData = json;
-                         updateMessage(currentChatId!, assistantMessageId, { 
-                            content: json.smartResponse,
-                            researchData: json.researchData,
-                         });
-                         break; // Exit loop for deep research
-                    }
                     if (json.text) {
                          setChats(prev => prev.map(chat => {
                             if (chat.id === currentChatId) {

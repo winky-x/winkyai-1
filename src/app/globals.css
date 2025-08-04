@@ -82,13 +82,18 @@
   
   /* Custom Active Button Styles */
   .dark button:not([data-variant="link"]):active {
-    background-color: #3a3a3a; /* Light grey for dark theme */
+    transform: scale(0.96);
+    background-color: hsl(var(--secondary));
   }
   
   html:not(.dark) button:not([data-variant="link"]):active {
-    background-color: #e5e5e5; /* Medium-dark grey for light theme */
+    transform: scale(0.96);
+    background-color: hsl(var(--secondary));
   }
-
+  
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 @layer components {
@@ -117,8 +122,14 @@
         border-radius: 1.5rem; /* Increased border radius */
         background-color: hsl(var(--card));
         border: 1px solid hsl(var(--border));
-        transition: border-color 0.2s ease-in-out;
+        transition: all 0.2s ease-in-out;
     }
+
+    .premium-border-form:focus-within {
+        border-color: hsl(var(--ring));
+        box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
+    }
+
     .waveform-bar {
         width: 3px;
         height: 4px;
