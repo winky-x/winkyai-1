@@ -38,7 +38,6 @@ const GenerateSmartResponseInputSchema = z.object({
     role: z.enum(['user', 'assistant', 'system', 'tool']),
     content: z.string().nullable(),
     contentForAI: z.string().optional().nullable(),
-    // File is a client-side only property, so it's not expected here.
     aiMode: z.optional(z.string()),
     tool_call_id: z.string().optional(),
     tool_calls: z.optional(z.any()),
@@ -65,20 +64,28 @@ export type GenerateSmartResponseOutput = z.infer<typeof GenerateSmartResponseOu
 // =================================================================================
 
 async function callGemini(messages: any[], tools: any[], stream = false): Promise<{ response: any; modelUsed: string; failedModels: string[]; stream?: ReadableStream }> {
+    // Definitive API Key Check
+    if (!process.env.GEMINI_API_KEY) {
+        console.error("Gemini fallback failed: GEMINI_API_KEY is not set.");
+        throw new Error("Gemini API key is not configured.");
+    }
+    
     try {
-        const geminiMessages = messages
-            .filter(msg => msg.role !== 'system')
+        // Correctly separate system prompt from history for Genkit
+        const systemPrompt = messages.find(m => m.role === 'system')?.content || "You are WinkyX, a helpful AI assistant.";
+        const geminiHistory = messages
+            .filter(msg => msg.role !== 'system') // History should not contain the system prompt
             .map(msg => ({
                 ...msg,
-                role: msg.role === 'assistant' ? 'model' : 'user',
+                role: msg.role === 'assistant' ? 'model' : 'user', // Map roles for Gemini
             }));
         
         const toolsForGemini = tools.map(t => ai.getTool(t.function.name)).filter(Boolean) as any[];
 
         const { stream: genkitStream, response: genkitResponse } = ai.generateStream({
             model: 'googleai/gemini-1.5-flash',
-            prompt: messages.find(m => m.role === 'system')?.content || "You are WinkyX, a helpful AI assistant.",
-            history: geminiMessages,
+            prompt: systemPrompt,
+            history: geminiHistory,
             tools: toolsForGemini,
             config: {
                 safetySettings: [
@@ -157,10 +164,14 @@ function cleanHistoryForApi(chatHistory: Message[]): any[] {
         message.name = (m as any).name;
     }
     
-    // Do not include empty user messages.
+    // Do not include empty user messages, unless it's an assistant message with tool calls.
     if(m.role === 'user' && !message.content) {
         return null;
     }
+     if (m.role === 'assistant' && !message.content && !message.tool_calls) {
+        return null;
+    }
+
 
     return message;
   }).filter(Boolean); // Filter out any potential null/undefined messages
@@ -208,8 +219,9 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
         return { modelUsage, stream: responseStream };
     }
     
-    // Handle the case where the model returns tool_calls: null
     const toolCalls = response?.choices?.[0]?.message?.tool_calls;
+
+    // Handle tool calls from the model
     if (typeof response === 'object' && toolCalls && Array.isArray(toolCalls) && toolCalls.length > 0) {
         const toolCall = toolCalls[0];
 
@@ -221,9 +233,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
             const toolArgs = JSON.parse(toolCall.function.arguments);
             const toolResult = await googleSearchTool({ query: toolArgs.query });
             
-            // Add the assistant's decision to use the tool to the history
             messages.push(response.choices[0].message); 
-            // Add the tool's result to the history
             messages.push({ role: 'tool' as const, tool_call_id: toolCall.id, name: toolCall.function.name, content: toolResult });
 
             try {
@@ -334,15 +344,20 @@ export const generateSmartResponseStream = ai.defineFlow(
         });
     }
 
-    // For all other modes, we expect a stream.
-    const { stream } = await runStandardGeneration(input, true);
-    if (!stream) {
-        // This is a critical failure case. If we don't have a stream, we must throw an error.
-        // This prevents the client from trying to read from a null/undefined stream and crashing.
-        console.error("[WinkyX Catastrophic Failure] Streaming flow failed to generate a stream.");
-        throw new Error("I apologize, but all AI models failed to generate a response stream. Please try again later.");
+    try {
+        const { stream } = await runStandardGeneration(input, true);
+        if (!stream) {
+            console.error("[WinkyX Catastrophic Failure] Streaming flow failed to generate a stream.");
+            throw new Error("I apologize, but all AI models failed to generate a response stream. Please try again later.");
+        }
+        return stream;
+    } catch (error: any) {
+        console.error(`[WinkyX Stream Failure] Error in generateSmartResponseStream: ${error.message}`);
+        // We must throw here so the client-side useChat hook can catch it and display an error.
+        // Returning a null or empty response would cause the client to crash.
+        throw error;
     }
-    return stream;
   }
 );
 
+    
