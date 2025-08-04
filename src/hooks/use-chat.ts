@@ -1,4 +1,3 @@
-
 // hooks/useChat.ts
 "use client";
 
@@ -121,12 +120,12 @@ export function useChat() {
         });
 
         // =================================================================
-        // THE DEFINITIVE FIX FOR THE CRASH
+        // DEFINITIVE FIX: Handle different stream types correctly.
         // =================================================================
         if (finalAiMode === 'deep-research') {
-            // For deep research, the response is a single JSON object, not a text stream.
+            // For deep research, the response is a single JSON object.
             const result = await responseStream.json();
-            updateMessage(currentChatId!, assistantMessageId, {
+            updateMessage(currentChatId, assistantMessageId, {
                 content: result.smartResponse,
                 researchData: result.researchData,
                 modelUsage: result.modelUsage,
@@ -174,9 +173,8 @@ export function useChat() {
                 }
             }
             // Final update after stream is complete
-            updateMessage(currentChatId!, assistantMessageId, { 
+            updateMessage(currentChatId, assistantMessageId, { 
                 state: 'complete',
-                modelUsage: { modelUsed: "google/gemini-1.5-flash", failedModels: [] }
             });
         }
 
@@ -187,7 +185,7 @@ export function useChat() {
           title: 'An error occurred.',
           description: error.message || 'Failed to get a response from the AI.',
         });
-        updateMessage(currentChatId!, assistantMessageId, {
+        updateMessage(currentChatId, assistantMessageId, {
             content: "An error occurred while generating the response.",
             state: 'complete'
         });
