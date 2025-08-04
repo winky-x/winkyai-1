@@ -367,7 +367,7 @@ export function ChatView({
   const recognitionRef = useRef<any>(null);
 
   const handleSubmit = useCallback(async (currentInput: string) => {
-    if (!currentInput && !attachedFile) return;
+    if (!currentInput.trim() && !attachedFile) return;
     
     setInput("");
     setAttachedFile(null);
@@ -391,7 +391,8 @@ export function ChatView({
     
     if (lastUserMessage) {
         onMessageSubmit({ 
-            userInput: lastUserMessage.contentForAI || lastUserMessage.content || "", 
+            userInput: lastUserMessage.content || "", 
+            contentForAI: lastUserMessage.contentForAI,
             aiMode: lastUserMessage.aiMode || null, 
             file: lastUserMessage.file,
             isCodeMode: lastUserMessage.aiMode === 'code',
@@ -418,6 +419,7 @@ export function ChatView({
       recognition.onend = () => setIsListening(false);
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
+        setInput(transcript); // Set input instead of directly submitting
         handleSubmit(transcript);
       };
       recognition.onerror = (event: any) => {
@@ -493,7 +495,7 @@ export function ChatView({
             </div>
              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
                 <h1 className="font-semibold text-lg">WinkyAI</h1>
-                 {hasMounted && !activeChat && (
+                 {hasMounted && !activeChat?.messages.length && (
                     <DialogTrigger asChild>
                         <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors ml-2 whitespace-nowrap">
                             by Yuvraj Chandra
@@ -509,7 +511,7 @@ export function ChatView({
         </motion.header>
 
         <main ref={chatContainerRef} className="flex-1 overflow-y-auto p-4">
-          {!activeChat ? (
+          {!activeChat || activeChat.messages.length === 0 ? (
             <ChatEmptyState heading={welcomeHeading} />
           ) : (
             <div className="max-w-none">
@@ -543,5 +545,3 @@ export function ChatView({
       </Dialog>
   );
 }
-
-    

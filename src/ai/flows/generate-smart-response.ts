@@ -392,5 +392,3 @@ export const generateSmartResponseStream = ai.defineFlow(
     }
   }
 );
-
-    

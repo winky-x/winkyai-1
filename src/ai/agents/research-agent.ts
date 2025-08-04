@@ -50,10 +50,8 @@ export async function scrapeUrl(url: string): Promise<string> {
         
         $('script, style, nav, footer, header, aside, .noprint, form, input, button, .sidebar, #sidebar, .footer, #footer, .ad, .advertisement').remove();
         
-        // Try to find the main content area, with fallbacks
         let mainContent = $('main').text() || $('article').text() || $('.post-content').text() || $('#content').text() || $('body').text();
         
-        // Clean up the text
         mainContent = mainContent.replace(/\s\s+/g, ' ').trim();
         
         return mainContent.substring(0, 5000);
@@ -120,6 +118,7 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
         };
         
         if (tools.length) payload.tools = tools;
+        // Correctly add system prompt as a top-level property, not in messages
         if (systemPrompt) payload.system = systemPrompt;
 
         try {

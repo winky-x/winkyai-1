@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
@@ -81,7 +82,7 @@ export default function Home() {
     }
     
     await originalHandleMessageSubmit({ userInput: contentForDisplay, contentForAI, aiMode, file, isCodeMode, isUncensoredMode });
-    setIsGenerating(false);
+    // The useChat hook now manages isGenerating state internally based on the flow.
 
   }, [originalHandleMessageSubmit, setIsGenerating, toast]);
 
