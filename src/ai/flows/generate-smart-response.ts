@@ -178,7 +178,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
         { role: 'system', content: systemPrompt },
         ...cleanedHistory,
         { role: 'user', content: voiceTranscription },
-    ].filter(m => m.content || (m.role === 'assistant' && m.tool_calls && m.tool_calls.length > 0)); 
+    ].filter(m => m.content || (m.role === 'assistant' && (m as any).tool_calls && (m as any).tool_calls.length > 0)); 
     
     const modelsToTry = getBestModelForTask(voiceTranscription, aiMode);
     
@@ -222,7 +222,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
             // Add the assistant's decision to use the tool to the history
             messages.push(response.choices[0].message); 
             // Add the tool's result to the history
-            messages.push({ role: 'tool', tool_call_id: toolCall.id, name: toolCall.function.name, content: toolResult });
+            messages.push({ role: 'tool' as const, tool_call_id: toolCall.id, name: toolCall.function.name, content: toolResult });
 
             try {
                 const followupResult = await fetchWithFallback(modelsToTry, messages, [], stream);
@@ -326,27 +326,24 @@ export const generateSmartResponseStream = ai.defineFlow(
   async (input) => {
     try {
         if (input.aiMode === 'deep-research') {
-             // For deep research, run the process and return a single JSON object.
              const result = await runDeepResearch(input);
              return new Response(JSON.stringify(result), {
                 headers: { 'Content-Type': 'application/json' },
              });
         }
         
-        // For all other modes, use the standard streaming generation.
         const { stream } = await runStandardGeneration(input, true);
         if (!stream) {
-             throw new Error("Stream could not be generated.");
+             throw new Error("Stream could not be generated. All models may have failed.");
         }
         return stream;
 
     } catch (error: any) {
-        console.error(`[WinkyX Catastrophic Failure] All models failed. Error: ${error.message}`);
+        console.error(`[WinkyX Catastrophic Failure] Streaming flow failed. Error: ${error.message}`);
         const errorPayload = {
             smartResponse: "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.",
             modelUsage: { modelUsed: "None", failedModels: getBestModelForTask(input.voiceTranscription, input.aiMode) }
         };
-        // Return the error as a single JSON object.
         return new Response(JSON.stringify(errorPayload), {
             headers: { 'Content-Type': 'application/json' },
             status: 500

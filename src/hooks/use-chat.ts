@@ -118,6 +118,10 @@ export function useChat() {
           aiMode: finalAiMode,
         });
 
+        if (!responseStream) {
+            throw new Error("The AI service returned an empty response.");
+        }
+
         if (finalAiMode === 'deep-research') {
             const result = await responseStream.json();
             updateMessage(currentChatId, assistantMessageId, {
@@ -166,24 +170,7 @@ export function useChat() {
                     }
                 }
             }
-             // Final update to set the message as complete
-            setChats(prev => prev.map(chat => {
-                if (chat.id === currentChatId) {
-                    const finalMessage = chat.messages.find(m => m.id === assistantMessageId);
-                    if (finalMessage) {
-                        // This logic is complex because we need to get the modelUsage
-                        // from the last known state before setting it to complete.
-                        // For simplicity, we assume modelUsage will be added later if needed
-                        // or that it's not critical for the streaming display itself.
-                        // A better implementation would send modelUsage as a separate event in the stream.
-                    }
-                    return {
-                        ...chat,
-                        messages: chat.messages.map(msg => msg.id === assistantMessageId ? { ...msg, state: 'complete' } : msg)
-                    };
-                }
-                return chat;
-            }));
+             updateMessage(currentChatId, assistantMessageId, { state: 'complete' });
         }
 
       } catch (error: any) {
