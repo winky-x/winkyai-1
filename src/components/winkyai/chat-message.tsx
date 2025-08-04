@@ -1,3 +1,4 @@
+
 import { cn } from "@/lib/utils";
 import ReactMarkdown from 'react-markdown';
 import { Button } from "../ui/button";
@@ -20,7 +21,7 @@ import { useTypewriter } from "@/hooks/use-typewriter";
 
 const MessageActionBar = ({ onCopy, onRegenerate, onSpeak }: { onCopy: () => void, onRegenerate: () => void, onSpeak: () => void }) => {
     return (
-        <div className="relative mt-2 flex items-center gap-1 transition-opacity">
+        <div className="relative mt-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
             <Button variant="ghost" size="icon" className="w-7 h-7" onClick={onCopy} aria-label="Copy message">
                 <Copy className="w-4 h-4 text-muted-foreground" />
             </Button>
@@ -65,7 +66,7 @@ const DebugFooter = ({ modelUsage }: { modelUsage?: ModelUsage }) => {
                      <div className="flex items-center gap-2 mt-1">
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 cursor-default">
                                     <AlertTriangle className="w-4 h-4 text-amber-500" />
                                     <span>{modelUsage.failedModels.length} model(s) failed.</span>
                                 </div>
@@ -92,11 +93,11 @@ const AssistantMessageContent = ({ message }: { message: Message }) => {
     
     const markdownContent = (state === 'complete' && researchData?.report) ? researchData.report : displayText;
 
-    if (state === 'planning' || (state === 'in-progress' && message.aiMode === 'deep-research')) {
+    if (state === 'planning' || (state === 'in-progress' && message.aiMode === 'deep-research' && !content)) {
       return <ResearchInProgress researchData={researchData} />;
     }
 
-    if (state === 'in-progress' && !message.aiMode) {
+    if (state === 'in-progress' && !message.aiMode && !content) {
       return <div className="flex items-center gap-2">
          <Skeleton className="h-5 w-20" />
          <Skeleton className="h-5 w-16" />

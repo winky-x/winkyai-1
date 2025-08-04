@@ -19,8 +19,9 @@ export function useChat() {
     if (savedChats) {
       try {
         const parsedChats: ChatSession[] = JSON.parse(savedChats);
+        // Add robust filtering to prevent crashes from corrupted data
         const sanitizedChats = parsedChats
-          .filter(chat => chat && Array.isArray(chat.messages))
+          .filter(chat => chat && Array.isArray(chat.messages)) 
           .map(chat => ({
             ...chat,
             messages: chat.messages.map(msg => ({ ...msg, state: msg.state || 'complete' }))
@@ -119,74 +120,65 @@ export function useChat() {
           aiMode: finalAiMode,
         });
 
-        const reader = responseStream.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-        let finalResponseData: any = {};
-        let isFirstChunk = true;
+        // =================================================================
+        // THE DEFINITIVE FIX FOR THE CRASH
+        // =================================================================
+        if (finalAiMode === 'deep-research') {
+            // For deep research, the response is a single JSON object, not a text stream.
+            const result = await responseStream.json();
+            updateMessage(currentChatId!, assistantMessageId, {
+                content: result.smartResponse,
+                researchData: result.researchData,
+                modelUsage: result.modelUsage,
+                state: 'complete'
+            });
+        } else {
+            // For all other modes, handle the response as a text stream.
+            const reader = responseStream.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
 
-          buffer += decoder.decode(value, { stream: true });
+                buffer += decoder.decode(value, { stream: true });
+                
+                const lines = buffer.split('\n\n');
+                buffer = lines.pop() || "";
 
-          // Special handling for deep-research which sends a single JSON object.
-          if (isFirstChunk && aiMode === 'deep-research') {
-             try {
-                const parsed = JSON.parse(buffer.replace(/^data: /, '').trim());
-                 if (parsed.smartResponse) {
-                     finalResponseData = parsed;
-                      updateMessage(currentChatId!, assistantMessageId, {
-                          content: parsed.smartResponse,
-                          researchData: parsed.researchData,
-                          modelUsage: parsed.modelUsage
-                      });
-                      // End the loop as we have the full response
-                      break; 
-                 }
-             } catch(e) {
-                // Not a full JSON object yet, continue buffering
-             }
-          }
-          
-          isFirstChunk = false;
-          
-          const lines = buffer.split('\n\n');
-          buffer = lines.pop() || "";
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-                try {
-                    const json = JSON.parse(line.substring(6));
-                    
-                    if (json.text) {
-                         setChats(prev => prev.map(chat => {
-                            if (chat.id === currentChatId) {
-                                return {
-                                    ...chat,
-                                    messages: chat.messages.map(msg => {
-                                        if (msg.id === assistantMessageId) {
-                                            return {...msg, content: (msg.content || '') + json.text, state: 'in-progress' };
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        try {
+                            const json = JSON.parse(line.substring(6));
+                            if (json.text) {
+                                setChats(prev => prev.map(chat => {
+                                    if (chat.id === currentChatId) {
+                                        return {
+                                            ...chat,
+                                            messages: chat.messages.map(msg => {
+                                                if (msg.id === assistantMessageId) {
+                                                    return {...msg, content: (msg.content || '') + json.text, state: 'in-progress' };
+                                                }
+                                                return msg;
+                                            })
                                         }
-                                        return msg;
-                                    })
-                                }
+                                    }
+                                    return chat;
+                                }));
                             }
-                            return chat;
-                         }));
+                        } catch (e) {
+                            console.error("Failed to parse stream chunk:", e);
+                        }
                     }
-                } catch (e) {
-                    console.error("Failed to parse stream chunk:", e);
                 }
             }
-          }
+            // Final update after stream is complete
+            updateMessage(currentChatId!, assistantMessageId, { 
+                state: 'complete',
+                modelUsage: { modelUsed: "google/gemini-1.5-flash", failedModels: [] }
+            });
         }
-        
-        updateMessage(currentChatId!, assistantMessageId, { 
-            state: 'complete',
-            modelUsage: finalResponseData.modelUsage || { modelUsed: "google/gemini-1.5-flash", failedModels: [] }
-        });
 
       } catch (error: any) {
         console.error("Error generating response:", error);
