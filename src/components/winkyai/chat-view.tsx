@@ -495,7 +495,7 @@ export function ChatView({
             </div>
              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
                 <h1 className="font-semibold text-lg">WinkyAI</h1>
-                 {hasMounted && !activeChat?.messages.length && (
+                 {hasMounted && (!activeChat || activeChat.messages.length === 0) && (
                     <DialogTrigger asChild>
                         <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors ml-2 whitespace-nowrap">
                             by Yuvraj Chandra

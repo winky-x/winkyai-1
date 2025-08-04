@@ -176,9 +176,17 @@ export function useChat() {
             const errorBody = await responseStream.text();
             throw new Error(`API error: ${responseStream.status} - ${errorBody}`);
         }
-
-        if (finalAiMode === 'deep-research') {
+        
+        const contentType = responseStream.headers.get('content-type');
+        
+        // Handle Deep Research JSON response
+        if (contentType && contentType.includes('application/json')) {
             const result = await responseStream.json();
+            
+            if (result.error) {
+                 throw new Error(result.details || result.error);
+            }
+
             setChats(prev => {
                 const newChats = deepClone(prev);
                 const chat = newChats.find(c => c.id === currentChatId);
@@ -191,9 +199,10 @@ export function useChat() {
                 }
                 return newChats;
             });
-            return;
+            return; // End execution for deep research
         }
 
+        // Handle standard SSE streaming response
         const reader = responseStream.body?.getReader();
         if (!reader) throw new Error("Failed to get stream reader.");
         const decoder = new TextDecoder();

@@ -15,7 +15,6 @@ import { ResearchInProgress } from "./research-in-progress";
 import remarkGfm from 'remark-gfm';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { motion } from "framer-motion";
-import { Skeleton } from "../ui/skeleton";
 import { useTypewriter } from "@/hooks/use-typewriter";
 
 
@@ -87,21 +86,32 @@ const DebugFooter = ({ modelUsage }: { modelUsage?: ModelUsage }) => {
     )
 }
 
+const ThinkingAnimation = () => (
+    <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="flex items-center gap-2"
+    >
+        <span className="waveform-bar" style={{ animationDelay: '0.1s' }} />
+        <span className="waveform-bar" style={{ animationDelay: '0.2s' }} />
+        <span className="waveform-bar" style={{ animationDelay: '0.3s' }} />
+        <span className="waveform-bar" style={{ animationDelay: '0.4s' }} />
+    </motion.div>
+);
+
+
 const AssistantMessageContent = ({ message }: { message: Message }) => {
-    const { state, researchData, content } = message;
+    const { state, researchData, content, aiMode } = message;
     const displayText = useTypewriter(content, state === 'complete');
     
     const markdownContent = (state === 'complete' && researchData?.report) ? researchData.report : displayText;
 
-    if (state === 'planning' || (state === 'in-progress' && message.aiMode === 'deep-research' && !content)) {
-      return <ResearchInProgress researchData={researchData} />;
-    }
-
-    if (state === 'in-progress' && !message.aiMode && !content) {
-      return <div className="flex items-center gap-2">
-         <Skeleton className="h-5 w-20" />
-         <Skeleton className="h-5 w-16" />
-      </div>;
+    if (state !== 'complete' && !content) {
+        if (aiMode === 'deep-research') {
+             return <ResearchInProgress researchData={researchData} />;
+        }
+        return <ThinkingAnimation />;
     }
   
     const CodeBlock = ({ node, inline, className, children, ...props }: any) => {
