@@ -68,13 +68,13 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                             <Plus className="w-5 h-5" />
                         </Button>
                          <Link href="/explore">
-                            <Button className="justify-center w-full" aria-label="Explore" variant="ghost" size="icon">
-                                <Compass className="w-5 h-5" />
+                            <Button asChild className="justify-center w-full" aria-label="Explore" variant="ghost" size="icon">
+                               <Compass className="w-5 h-5" />
                             </Button>
                         </Link>
                          <Link href="/settings">
-                            <Button className="justify-center w-full" aria-label="Settings" variant="ghost" size="icon">
-                                <Settings className="w-5 h-5" />
+                            <Button asChild className="justify-center w-full" aria-label="Settings" variant="ghost" size="icon">
+                               <Settings className="w-5 h-5" />
                             </Button>
                         </Link>
                     </div>

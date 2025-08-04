@@ -136,7 +136,7 @@ function getSystemPrompt(aiMode: AIMode | null, ultraMode: boolean): string {
 4.  **Code Second**: Once confirmed, provide the complete code in a clear Markdown block with the language identifier (e.g., \`\`\`tsx).
 5.  **Concise Explanation**: Follow the code with a brief, technical explanation.`;
     }
-    return `You are WinkyX, a helpful and charismatic AI assistant. Your replies should be warm, helpful, and detailed, with a touch of charm. You must use the googleSearch tool when you need to find up-to-date information or the user is asking for research. Your answers should be of the highest quality, insightful, and well-structured.`;
+     return `You are WinkyX, a helpful and charismatic AI assistant. Your replies should be warm, helpful, and detailed, with a touch of charm. You must use the googleSearch tool when you need to find up-to-date information or the user is asking for research. Your answers should be of the highest quality, insightful, and well-structured.`;
 }
 
 function cleanHistoryForApi(chatHistory: Message[]): any[] {
@@ -154,6 +154,7 @@ function cleanHistoryForApi(chatHistory: Message[]): any[] {
     }
     if (m.role === 'tool') {
         message.tool_call_id = m.tool_call_id;
+        message.name = (m as any).name;
     }
     
     // Do not include empty user messages unless there's a file
@@ -218,8 +219,10 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
             const toolArgs = JSON.parse(toolCall.function.arguments);
             const toolResult = await googleSearchTool({ query: toolArgs.query });
             
+            // Add the assistant's decision to use the tool to the history
             messages.push(response.choices[0].message); 
-            messages.push({ role: 'tool', tool_call_id: toolCall.id, content: toolResult });
+            // Add the tool's result to the history
+            messages.push({ role: 'tool', tool_call_id: toolCall.id, name: toolCall.function.name, content: toolResult });
 
             try {
                 const followupResult = await fetchWithFallback(modelsToTry, messages, [], stream);
@@ -280,6 +283,8 @@ async function runDeepResearch(input: GenerateSmartResponseInput): Promise<Gener
 }
 
 
+// This flow is a placeholder and should not be called directly.
+// The real logic is handled by generateSmartResponseStream.
 const generateSmartResponseFlow = ai.defineFlow(
   {
     name: 'generateSmartResponseFlow',
@@ -292,6 +297,7 @@ const generateSmartResponseFlow = ai.defineFlow(
 );
 
 
+// This function is for non-streaming calls, but the app primarily uses streaming.
 export async function generateSmartResponse(input: GenerateSmartResponseInput): Promise<GenerateSmartResponseOutput> {
   const flowInput = { ...input };
   
@@ -320,33 +326,31 @@ export const generateSmartResponseStream = ai.defineFlow(
   async (input) => {
     try {
         if (input.aiMode === 'deep-research') {
+             // For deep research, run the process and return a single JSON object.
              const result = await runDeepResearch(input);
-             return new ReadableStream({
-                start(controller) {
-                    const encoded = new TextEncoder().encode(`data: ${JSON.stringify(result)}\n\n`);
-                    controller.enqueue(encoded);
-                    controller.close();
-                }
+             return new Response(JSON.stringify(result), {
+                headers: { 'Content-Type': 'application/json' },
              });
         }
         
+        // For all other modes, use the standard streaming generation.
         const { stream } = await runStandardGeneration(input, true);
+        if (!stream) {
+             throw new Error("Stream could not be generated.");
+        }
         return stream;
 
     } catch (error: any) {
         console.error(`[WinkyX Catastrophic Failure] All models failed. Error: ${error.message}`);
-         return new ReadableStream({
-            start(controller) {
-                const errorPayload = {
-                    smartResponse: "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.",
-                    modelUsage: { modelUsed: "None", failedModels: getBestModelForTask(input.voiceTranscription, input.aiMode) }
-                };
-                controller.enqueue(`data: ${JSON.stringify(errorPayload)}\n\n`);
-                controller.close();
-            }
-         });
+        const errorPayload = {
+            smartResponse: "I apologize, but all AI models, including the final fallback, failed to generate a response. Please try again later.",
+            modelUsage: { modelUsed: "None", failedModels: getBestModelForTask(input.voiceTranscription, input.aiMode) }
+        };
+        // Return the error as a single JSON object.
+        return new Response(JSON.stringify(errorPayload), {
+            headers: { 'Content-Type': 'application/json' },
+            status: 500
+        });
     }
   }
 );
-
-    
