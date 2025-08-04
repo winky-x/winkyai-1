@@ -6,8 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, Wrench, Code2, ShieldOff, X } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ChatSession, AIMode, HandleMessageSubmitParams } from "@/lib/types";
@@ -197,17 +196,25 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
     const fileInputRef = useRef<HTMLInputElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
     const hasContent = input.trim().length > 0 || attachedFile;
+    const viewportHeight = useVisualViewportResize();
     
     useEffect(() => {
         const textarea = textareaRef.current;
         if (textarea) {
-            const isMobile = window.innerWidth < 768;
-            const maxHeight = window.innerHeight * (isMobile ? 0.4 : 0.35);
+            const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+            let maxHeight;
+            if (isMobile) {
+                // Use visual viewport height to account for mobile keyboard
+                maxHeight = viewportHeight ? viewportHeight * 0.4 : window.innerHeight * 0.4;
+            } else {
+                maxHeight = window.innerHeight * 0.35;
+            }
+            
             textarea.style.height = 'auto'; // Reset height to recalculate
             const scrollHeight = textarea.scrollHeight;
             textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
         }
-    }, [input]);
+    }, [input, viewportHeight]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -478,11 +485,11 @@ export function ChatView({
                     <Menu />
                 </Button>
             </div>
-             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-baseline gap-2 whitespace-nowrap">
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
                 <h1 className="font-semibold text-lg">WinkyAI</h1>
                 {!activeChat && (
                     <DialogTrigger asChild>
-                        <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
+                        <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors ml-2">
                             by Yuvraj Chandra
                         </span>
                     </DialogTrigger>
