@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -40,6 +41,7 @@ const GenerateSmartResponseInputSchema = z.object({
     file: z.optional(z.any()),
     aiMode: z.optional(z.string()),
     tool_call_id: z.string().optional(),
+    tool_calls: z.optional(z.any()),
     state: z.string().optional(),
     researchData: z.optional(z.any()),
     modelUsage: z.optional(z.any()),
@@ -140,19 +142,23 @@ function getSystemPrompt(aiMode: AIMode | null, ultraMode: boolean): string {
 function cleanHistoryForApi(chatHistory: Message[]): any[] {
   return chatHistory.map(m => {
     let message: any = {
-      role: m.role === 'assistant' ? 'assistant' : m.role, // OpenRouter uses 'assistant'
+      role: m.role,
       content: m.contentForAI || m.content || "",
     };
 
     // Correctly handle tool calls for the history
     if (m.role === 'assistant' && (m as any).tool_calls) {
         message.tool_calls = (m as any).tool_calls;
-        if (!message.content) {
-            delete message.content;
-        }
+        // OpenRouter expects content to be null if tool_calls is present
+        message.content = null;
     }
     if (m.role === 'tool') {
         message.tool_call_id = m.tool_call_id;
+    }
+    
+    // Do not include empty user messages unless there's a file
+    if(m.role === 'user' && !message.content && !m.file) {
+        return null;
     }
 
     return message;
@@ -213,7 +219,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
             const toolArgs = JSON.parse(toolCall.function.arguments);
             const toolResult = await googleSearchTool({ query: toolArgs.query });
             
-            messages.push(response.choices[0].message);
+            messages.push(response.choices[0].message); // Add the assistant's tool_call message
             messages.push({ role: 'tool', tool_call_id: toolCall.id, content: toolResult });
 
             try {
