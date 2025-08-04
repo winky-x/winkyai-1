@@ -6,7 +6,8 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowUp, Camera, File, Menu, Mic, Paperclip, Search, Telescope, Wrench, Code2, ShieldOff, X } from "lucide-react";
 import { ChatMessage } from "@/components/winkyai/chat-message";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ChatSession, AIMode, HandleMessageSubmitParams } from "@/lib/types";
@@ -200,9 +201,10 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
     useEffect(() => {
         const textarea = textareaRef.current;
         if (textarea) {
-            textarea.style.height = "auto";
+            const isMobile = window.innerWidth < 768;
+            const maxHeight = window.innerHeight * (isMobile ? 0.4 : 0.35);
+            textarea.style.height = 'auto'; // Reset height to recalculate
             const scrollHeight = textarea.scrollHeight;
-            const maxHeight = 200; 
             textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
         }
     }, [input]);
@@ -260,7 +262,7 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
                    onChange={(e) => setInput(e.target.value)}
                    onKeyDown={handleKeyDown}
                    placeholder="Message WinkyAI..."
-                   className="w-full max-h-48 flex-1 resize-none bg-transparent focus:outline-none text-base pl-2"
+                   className="w-full flex-1 resize-none bg-transparent focus:outline-none text-base pl-2 transition-[height] duration-200"
                    rows={1}
                    disabled={isGenerating}
                    aria-label="Message WinkyAI..."
@@ -469,24 +471,22 @@ export function ChatView({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="p-2 flex items-center justify-between border-b flex-shrink-0 relative"
+            className="p-2 flex items-center justify-between border-b flex-shrink-0 relative h-[65px]"
         >
              <div className="md:hidden">
                 <Button variant="ghost" size="icon" onClick={onToggleSidebar} aria-label="Toggle sidebar">
                     <Menu />
                 </Button>
             </div>
-             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-                <div className="flex items-baseline gap-2 whitespace-nowrap">
-                    <h1 className="font-semibold text-lg">WinkyAI</h1>
-                    {!activeChat && (
-                        <DialogTrigger asChild>
-                            <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-                                by Yuvraj Chandra
-                            </span>
-                        </DialogTrigger>
-                    )}
-                </div>
+             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-baseline gap-2 whitespace-nowrap">
+                <h1 className="font-semibold text-lg">WinkyAI</h1>
+                {!activeChat && (
+                    <DialogTrigger asChild>
+                        <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
+                            by Yuvraj Chandra
+                        </span>
+                    </DialogTrigger>
+                )}
             </div>
             <div className="ml-auto">
                 <Button variant="ghost" size="icon" onClick={onNewChat} aria-label="New Chat">
