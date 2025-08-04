@@ -130,10 +130,13 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
             const data = await response.json();
             console.log(`[WinkyX Debug] Success with model: ${model}`);
             
-            const content = data.choices[0].message.tool_calls 
-                ? data
-                : data.choices[0].message.content;
+            const toolCalls = data.choices[0].message.tool_calls;
 
+            if (toolCalls && Array.isArray(toolCalls)) {
+                return { response: data, modelUsed: model, failedModels };
+            }
+
+            const content = data.choices[0].message.content;
             return { response: content, modelUsed: model, failedModels };
 
         } catch (error: any) {
@@ -248,7 +251,7 @@ export const synthesisAgentPrompt = (query: string, searchResults: string) => `Y
 
 **Your Directives:**
 1.  **Deep Analysis of Provided Context**: The user's query was: "${query}". This query has been broken down into multiple parallel searches. The aggregated, raw text from these searches is provided below in a JSON string. Your task is to analyze all of this JSON data, synthesize the information, and use your own deep reasoning skills to form a cohesive, insightful, and VERY DETAILED response. Do not simply list or rephrase the search results. Your value is in connecting ideas, identifying themes, and presenting a multi-faceted view. Use your own intelligence to reason about the information provided and draw conclusions, but ground your statements in the provided evidence.
-2.  **Synthesize, Don't Hallucinate**: Weave the information from the provided search results into a compelling and factual narrative. Prioritize the 'content' field from each source. Do not invent facts. Your value is in connecting ideas, identifying themes, and presenting a multi-faceted view. Use your own intelligence to reason about the information provided and draw conclusions, but ground your statements in the provided evidence.
+2.  **Synthesize, Don't Hallucinate**: Weave the information from the provided search results into a compelling and factual narrative. Prioritize the 'content' field from each source. Do not invent facts. Your value is in connecting ideas, identifying themes, and presenting a multi-faceted view. Your own intelligence and reasoning should be used to connect ideas, but always ground your statements in the provided evidence.
 3.  **Masterful Formatting & Citing**:
     *   **Direct Answer First**: Start with a direct, concise summary that answers the user's core question. Use a horizontal rule (\`---\`) to separate it from the main body.
     *   **Structure for Clarity**: Use multiple Markdown headings (\`###\`), bold text, lists, and **tables** to organize the information logically. The report should be long and thorough, at least 800 words. Make the output easy to read and digest on both desktop and mobile.
@@ -260,3 +263,5 @@ export const synthesisAgentPrompt = (query: string, searchResults: string) => `Y
 **Raw Intelligence from Worker Agents:**
 ${searchResults}
 `;
+
+    

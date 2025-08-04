@@ -136,7 +136,7 @@ function getSystemPrompt(aiMode: AIMode | null, ultraMode: boolean): string {
 4.  **Code Second**: Once confirmed, provide the complete code in a clear Markdown block with the language identifier (e.g., \`\`\`tsx).
 5.  **Concise Explanation**: Follow the code with a brief, technical explanation.`;
     }
-    return `You are WinkyX, a helpful and charismatic AI assistant. Your replies should be warm, helpful, and detailed, with a touch of charm. You must use the googleSearch tool when you need to find up-to-date information or the user is asking for research.`;
+    return `You are WinkyX, a helpful and charismatic AI assistant. Your replies should be warm, helpful, and detailed, with a touch of charm. You must use the googleSearch tool when you need to find up-to-date information or the user is asking for research. Your answers should be of the highest quality, insightful, and well-structured.`;
 }
 
 function cleanHistoryForApi(chatHistory: Message[]): any[] {
@@ -166,7 +166,7 @@ function cleanHistoryForApi(chatHistory: Message[]): any[] {
 }
 
 
-async function runStandardGeneration(input: GenerateSmartResponseInput, stream = false): Promise<{ response?: string; modelUsage: ModelUsage, stream?: ReadableStream }> {
+async function runStandardGeneration(input: GenerateSmartResponseInput, stream = false): Promise<{ response?: string; modelUsage: ModelUsage, stream?: ReadableStream, researchData?: ResearchAgentOutput }> {
     const { voiceTranscription, ultraMode, aiMode, chatHistory } = input;
     const systemPrompt = getSystemPrompt(aiMode, ultraMode);
     
@@ -177,7 +177,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
         { role: 'system', content: systemPrompt },
         ...cleanedHistory,
         { role: 'user', content: voiceTranscription },
-    ].filter(m => m.content || (m.tool_calls && m.tool_calls.length > 0)); 
+    ].filter(m => m.content || (m.role === 'assistant' && m.tool_calls && m.tool_calls.length > 0)); 
     
     const modelsToTry = getBestModelForTask(voiceTranscription, aiMode);
     
@@ -206,11 +206,11 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
     if (responseStream) {
         return { modelUsage, stream: responseStream };
     }
-
+    
     if (typeof response === 'object' && response?.choices?.[0]?.message?.tool_calls) {
         const toolCall = response.choices[0].message.tool_calls[0];
 
-        if (!toolCall) {
+        if (!toolCall || !toolCall.function) {
              return { response: "The AI tried to use a tool but failed. Please try again.", modelUsage };
         }
 
@@ -218,7 +218,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
             const toolArgs = JSON.parse(toolCall.function.arguments);
             const toolResult = await googleSearchTool({ query: toolArgs.query });
             
-            messages.push(response.choices[0].message);
+            messages.push(response.choices[0].message); 
             messages.push({ role: 'tool', tool_call_id: toolCall.id, content: toolResult });
 
             try {
@@ -348,3 +348,5 @@ export const generateSmartResponseStream = ai.defineFlow(
     }
   }
 );
+
+    
