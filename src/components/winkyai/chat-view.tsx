@@ -317,19 +317,21 @@ const YuvrajDialog = () => (
                 <ThemeLogo />
                 About the Creator
             </DialogTitle>
-             <div className="text-sm text-muted-foreground pt-4 text-left">
-                <div className="font-semibold text-foreground">Yuvraj Chandra</div>
-                <div className="text-sm text-muted-foreground">Class 8th H, Police DAV School</div>
-                <div className="mt-4">
-                    This AI chat application, WinkyAI, was built by me, a 13-year-old developer with a passion for coding and artificial intelligence.
+             <DialogDescription asChild>
+                <div className="text-sm text-muted-foreground pt-4 text-left">
+                    <p className="font-semibold text-foreground">Yuvraj Chandra</p>
+                    <p className="text-sm text-muted-foreground">Class 8th H, Police DAV School</p>
+                    <p className="mt-4">
+                        This AI chat application, WinkyAI, was built by me, a 13-year-old developer with a passion for coding and artificial intelligence.
+                    </p>
+                    <p className="mt-2">
+                        Building this app took countless hours of learning, debugging, and experimenting with technologies like Next.js, Tailwind CSS, and Google's Generative AI. I wanted to create something that was not only functional but also fast, beautiful, and intelligent.
+                    </p>
+                    <p className="mt-2">
+                        Thanks for checking out my project!
+                    </p>
                 </div>
-                <div className="mt-2">
-                    Building this app took countless hours of learning, debugging, and experimenting with technologies like Next.js, Tailwind CSS, and Google's Generative AI. I wanted to create something that was not only functional but also fast, beautiful, and intelligent.
-                </div>
-                <div className="mt-2">
-                    Thanks for checking out my project!
-                </div>
-            </div>
+            </DialogDescription>
         </DialogHeader>
     </DialogContent>
 );
@@ -352,10 +354,12 @@ export function ChatView({
   const [aiMode, setAiMode] = useState<AIMode | null>(null);
   const [isCodeMode, setIsCodeMode] = useState(false);
   const [isUncensoredMode, setIsUncensoredMode] = useState(false);
+  const [hasMounted, setHasMounted] = useState(false);
   const viewportHeight = useVisualViewportResize();
 
 
   useEffect(() => {
+    setHasMounted(true);
     setWelcomeHeading(welcomeHeadings[Math.floor(Math.random() * welcomeHeadings.length)]);
   }, []);
 
@@ -489,7 +493,7 @@ export function ChatView({
             </div>
              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
                 <h1 className="font-semibold text-lg">WinkyAI</h1>
-                 {!activeChat && (
+                 {hasMounted && !activeChat && (
                     <DialogTrigger asChild>
                         <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors ml-2 whitespace-nowrap">
                             by Yuvraj Chandra
@@ -539,3 +543,5 @@ export function ChatView({
       </Dialog>
   );
 }
+
+    

@@ -17,17 +17,31 @@ export type ResearchData = {
     modelUsage?: ModelUsage;
 };
 
+// Define the structure for tool calls
+export type ToolCall = {
+    id: string;
+    type: 'function';
+    function: {
+        name: string;
+        arguments: string; // Arguments as a JSON string
+    };
+};
+
+
 export type Message = {
   id: string;
   role: "user" | "assistant" | "system" | "tool";
   content: string | null;
-  contentForAI?: string;
-  file?: { data: string; type: string; name: string };
+  contentForAI?: string; // Content optimized for AI context
+  file?: { data: string; type: string; name: string }; // File data for client-side handling
   aiMode?: AIMode;
-  tool_call_id?: string;
-  state?: 'planning' | 'in-progress' | 'complete';
+  tool_call_id?: string; // Used for tool messages
+  // Added 'tool-calling' state
+  state?: 'planning' | 'in-progress' | 'complete' | 'tool-calling';
   researchData?: Partial<ResearchData>;
   modelUsage?: ModelUsage;
+  // Added tool_calls for assistant messages that initiate tool use
+  tool_calls?: ToolCall[];
 };
 
 export type ChatSession = {
