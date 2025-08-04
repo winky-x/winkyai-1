@@ -16,14 +16,18 @@ export function useChat() {
     if (savedChats) {
       try {
         const parsedChats: ChatSession[] = JSON.parse(savedChats);
-        // Ensure all messages have a state
-        const sanitizedChats = parsedChats.map(chat => ({
-          ...chat,
-          messages: chat.messages.map(msg => ({ ...msg, state: msg.state || 'complete' }))
-        }));
+        // Add validation to prevent crashes from corrupted data
+        const sanitizedChats = parsedChats
+          .filter(chat => chat && Array.isArray(chat.messages)) // <-- FIX: Ensure chat and chat.messages are valid
+          .map(chat => ({
+            ...chat,
+            messages: chat.messages.map(msg => ({ ...msg, state: msg.state || 'complete' }))
+          }));
         setChats(sanitizedChats);
       } catch (e) {
         console.error("Failed to parse chats from localStorage", e);
+        // If parsing fails, clear the corrupted history
+        localStorage.removeItem("chatHistory");
       }
     }
   }, []);
@@ -80,6 +84,8 @@ export function useChat() {
       };
       
       let currentChatId = activeChatId;
+      const chatHistory = activeChat?.messages || [];
+      
       if (!currentChatId) {
         const newChat: ChatSession = {
           id: crypto.randomUUID(),
@@ -108,7 +114,7 @@ export function useChat() {
         const responseStream = await generateSmartResponseStream({
           voiceTranscription: contentForAI || userInput,
           ultraMode: finalAiMode === 'deep-research',
-          chatHistory: (activeChat?.messages || []).filter(m => m.state === 'complete'),
+          chatHistory: chatHistory.filter(m => m.state === 'complete'),
           aiMode: finalAiMode,
         });
 
@@ -161,7 +167,22 @@ export function useChat() {
             }
           }
         }
-        updateMessage(currentChatId!, assistantMessageId, { state: 'complete' });
+
+        const finalState = await (async () => {
+            let finalChat;
+            setChats(prev => {
+                finalChat = prev.find(c => c.id === currentChatId);
+                return prev;
+            });
+            return finalChat;
+        })();
+        
+        const finalAssistantMessage = finalState?.messages.find(m => m.id === assistantMessageId);
+        
+        updateMessage(currentChatId!, assistantMessageId, { 
+            state: 'complete',
+            modelUsage: finalAssistantMessage?.modelUsage || { modelUsed: "google/gemini-1.5-flash", failedModels: [] }
+        });
 
       } catch (error) {
         console.error("Error generating response:", error);
