@@ -347,8 +347,20 @@ export const generateSmartResponseStream = ai.defineFlow(
     }
 
     if (input.aiMode === 'deep-research') {
-        const result = await runDeepResearch(input);
-        return new Response(JSON.stringify(result), {
+        const { smartResponse, researchData, modelUsage } = await runDeepResearch(input);
+        
+        // Construct a clean, serializable object to return
+        const finalResult = {
+            smartResponse,
+            researchData: {
+                plan: researchData?.plan || [],
+                scrapedData: researchData?.scrapedData || [],
+                report: researchData?.report || '',
+            },
+            modelUsage
+        };
+        
+        return new Response(JSON.stringify(finalResult), {
            headers: { 'Content-Type': 'application/json' },
         });
     }
@@ -380,3 +392,5 @@ export const generateSmartResponseStream = ai.defineFlow(
     }
   }
 );
+
+    
