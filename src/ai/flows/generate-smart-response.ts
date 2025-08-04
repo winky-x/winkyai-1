@@ -8,7 +8,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'zod';
+import {z} from 'genkit';
 import type { AIMode, Message, ModelUsage } from '@/lib/types';
 import { researchAgent } from '@/ai/flows/research-agent';
 import { 
@@ -19,8 +19,6 @@ import {
     fetchWithFallback,
     getBestModelForTask
 } from '@/ai/agents/research-agent';
-import type { Tool } from 'genkit';
-
 
 // =================================================================================
 // Schemas and Types
@@ -64,15 +62,16 @@ export type GenerateSmartResponseOutput = z.infer<typeof GenerateSmartResponseOu
 // Model Selection and API Calls
 // =================================================================================
 
-async function callGemini(messages: any[], tools: Tool<any, any>[], stream = false): Promise<{ response: any; modelUsed: string; failedModels: string[]; stream?: ReadableStream }> {
+async function callGemini(messages: any[], stream = false): Promise<{ response: any; modelUsed: string; failedModels: string[]; stream?: ReadableStream }> {
     if (!process.env.GEMINI_API_KEY) {
         throw new Error("Gemini API key is not configured.");
     }
     
     try {
         const systemPrompt = messages.find(m => m.role === 'system')?.content || "You are WinkyX, a helpful AI assistant.";
-        const geminiHistory = messages
-            .filter(msg => msg.role !== 'system')
+        const geminiMessages = messages.filter(msg => msg.role !== 'system');
+
+        const genkitHistory = geminiMessages
             .map(msg => ({
                 ...msg,
                 role: msg.role === 'assistant' ? 'model' : 'user',
@@ -81,8 +80,8 @@ async function callGemini(messages: any[], tools: Tool<any, any>[], stream = fal
         const { stream: genkitStream, response: genkitResponse } = ai.generateStream({
             model: 'googleai/gemini-1.5-flash',
             prompt: systemPrompt,
-            history: geminiHistory,
-            tools: tools,
+            history: genkitHistory,
+            tools: [googleSearchTool],
             config: {
                 safetySettings: [
                   { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
@@ -101,17 +100,23 @@ async function callGemini(messages: any[], tools: Tool<any, any>[], stream = fal
                 if (done) {
                   controller.close();
                 } else {
-                  controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ text: value.text })}\n\n`));
+                  if (value.text) {
+                     controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ text: value.text })}\n\n`));
+                  }
+                  if(value.toolCalls) {
+                     // This part is tricky with streams. For now, we'll handle tool calls after the stream for simplicity.
+                     // A more advanced implementation might handle this differently.
+                  }
                 }
               },
             });
-            return { response: null, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [], stream: webStream };
+            return { response: await genkitResponse, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [], stream: webStream };
         }
 
         const output = (await genkitResponse).output;
-        
+
         if (output?.toolCalls && output.toolCalls.length > 0) {
-            return { response: { choices: [{ message: { tool_calls: output.toolCalls.map(tc => ({ function: { name: tc.name, arguments: JSON.stringify(tc.args) } })) } }] }, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [] };
+            return { response: { choices: [{ message: { tool_calls: output.toolCalls.map(tc => ({ id: tc.name, type: 'function', function: { name: tc.name, arguments: JSON.stringify(tc.args) } })) } }] }, modelUsed: 'googleai/gemini-1.5-flash', failedModels: [] };
         }
         return { response: output?.text || "I apologize, but I couldn't generate a response. Please try again.", modelUsed: 'googleai/gemini-1.5-flash', failedModels: [] };
 
@@ -151,7 +156,7 @@ function cleanHistoryForApi(chatHistory: Message[]): any[] {
 
     if (m.role === 'assistant' && (m as any).tool_calls) {
         message.tool_calls = (m as any).tool_calls;
-        message.content = null; 
+        message.content = (m as any).tool_calls ? null : message.content;
     }
     if (m.role === 'tool') {
         message.tool_call_id = m.tool_call_id;
@@ -182,7 +187,7 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
         { role: 'system', content: systemPrompt },
         ...cleanedHistory,
         { role: 'user', content: voiceTranscription },
-    ].filter(m => m.content !== null || (m.role === 'assistant' && (m as any).tool_calls && (m as any).tool_calls.length > 0)); 
+    ].filter(m => m.content !== null || (m.role === 'assistant' && m.tool_calls && m.tool_calls.length > 0)); 
     
     const modelsToTry = getBestModelForTask(voiceTranscription, aiMode);
     
@@ -196,7 +201,6 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
     };
     
     const tools = (aiMode === 'search' || !aiMode) ? [openRouterToolFormat] : [];
-    const genkitTools = (aiMode === 'search' || !aiMode) ? [googleSearchTool] : [];
 
     let responseResult;
     const hasOpenRouterKey = Object.keys(process.env).some(k => k.startsWith('OPENROUTER_API_KEY_') && process.env[k]);
@@ -206,21 +210,38 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
             responseResult = await fetchWithFallback(modelsToTry, messages, tools, stream);
         } catch (e) {
             console.warn("OpenRouter failed, falling back to Gemini");
-            responseResult = await callGemini(messages, genkitTools, stream);
+            responseResult = await callGemini(messages, stream);
         }
     } else {
-        console.warn("No OpenRouter API key found, using Gemini directly.");
-        responseResult = await callGemini(messages, genkitTools, stream);
+        responseResult = await callGemini(messages, stream);
     }
 
 
     let { response, modelUsed, failedModels, stream: responseStream } = responseResult;
     const modelUsage: ModelUsage = { modelUsed, failedModels };
 
-    if (responseStream) {
+    if (responseStream && !hasOpenRouterKey) {
+        // Handling Gemini streaming with potential tool calls
+        const finalResponse = response?.output;
+        if (finalResponse?.toolCalls && finalResponse.toolCalls.length > 0) {
+             const toolCall = finalResponse.toolCalls[0];
+             if (toolCall.name === 'googleSearch') {
+                const toolResult = await googleSearchTool(toolCall.args);
+                messages.push({ role: 'assistant', tool_calls: [{ id: toolCall.name, type: 'function', function: { name: toolCall.name, arguments: JSON.stringify(toolCall.args) }}]});
+                messages.push({ role: 'tool', tool_call_id: toolCall.name, name: toolCall.name, content: toolResult });
+                
+                const followupResult = await callGemini(messages, stream);
+                return { modelUsage: { modelUsed: followupResult.modelUsed, failedModels: followupResult.failedModels }, stream: followupResult.stream };
+            }
+        }
         return { modelUsage, stream: responseStream };
     }
     
+    if (responseStream && hasOpenRouterKey) {
+        return { modelUsage, stream: responseStream };
+    }
+
+
     const toolCalls = response?.choices?.[0]?.message?.tool_calls;
 
     if (toolCalls && Array.isArray(toolCalls) && toolCalls.length > 0) {
@@ -242,10 +263,10 @@ async function runStandardGeneration(input: GenerateSmartResponseInput, stream =
                     followupResult = await fetchWithFallback(modelsToTry, messages, [], stream);
                 } catch (e) {
                     console.warn("OpenRouter followup failed, falling back to Gemini");
-                    followupResult = await callGemini(messages, [], stream);
+                    followupResult = await callGemini(messages, stream);
                 }
             } else {
-                followupResult = await callGemini(messages, [], stream);
+                followupResult = await callGemini(messages, stream);
             }
 
             if (followupResult.stream) {
