@@ -22,31 +22,32 @@ type SidebarProps = {
 
 export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatSelect, onToggleSidebar, userName }: SidebarProps) {
     const sidebarVariants = {
-        open: { width: 260, minWidth: 260, opacity: 1, transition: { type: "spring", stiffness: 300, damping: 30 } },
-        closed: { width: 80, minWidth: 80, opacity: 1, transition: { type: "spring", stiffness: 300, damping: 30 } },
-    };
-    const contentVariants = {
-        open: { opacity: 1, x: 0, transition: { delay: 0.1, duration: 0.2 } },
-        closed: { opacity: 0, x: -10, transition: { duration: 0.1 } }
+        open: { width: 260, minWidth: 260, transition: { type: "spring", stiffness: 300, damping: 30 } },
+        closed: { width: 80, minWidth: 80, transition: { type: "spring", stiffness: 300, damping: 30 } },
     };
     
-    const isReallyOpen = isSidebarOpen;
-
+    const contentVariants = {
+        open: { opacity: 1, x: 0, transition: { delay: 0.1, duration: 0.2, ease: "easeOut" } },
+        closed: { opacity: 0, x: -10, transition: { duration: 0.1, ease: "easeIn" } }
+    };
+    
     return (
         <motion.div 
             layout
             variants={sidebarVariants}
-            animate={isReallyOpen ? "open" : "closed"}
+            initial={false}
+            animate={isSidebarOpen ? "open" : "closed"}
             className="flex-col bg-background text-foreground h-full border-r flex"
         >
             <div className="p-4 flex items-center justify-between h-[65px] flex-shrink-0">
-                <div className={cn("flex items-center gap-3", !isReallyOpen && "justify-center w-full")}>
+                <div className={cn("flex items-center gap-3", !isSidebarOpen && "justify-center w-full")}>
                      <button onClick={onToggleSidebar} className="flex-shrink-0">
                         <ThemeLogo />
                     </button>
                     <AnimatePresence>
-                    {isReallyOpen && (
+                    {isSidebarOpen && (
                         <motion.span 
+                            key="sidebar-title"
                             variants={contentVariants}
                             initial="closed"
                             animate="open"
@@ -61,7 +62,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
             </div>
             
             <div className={cn("flex-1 overflow-y-auto p-2 space-y-2")}>
-                 {!isReallyOpen && (
+                 {!isSidebarOpen && (
                     <div className="flex flex-col items-center space-y-2">
                         <Button onClick={onNewChat} className="justify-center w-full" aria-label="New Chat" variant="ghost" size="icon">
                             <Plus className="w-5 h-5" />
@@ -80,12 +81,14 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                  )}
 
                 <AnimatePresence>
-                {isReallyOpen && (
+                {isSidebarOpen && (
                     <motion.div 
+                         key="sidebar-content"
                          variants={contentVariants}
                          initial="closed"
                          animate="open"
                          exit="closed"
+                         className="flex flex-col"
                     >
                         <Button variant="ghost" className="w-full justify-start gap-2" onClick={onNewChat}>
                            <Plus /> New Chat
@@ -105,6 +108,7 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
                             {chats.map((chat, index) => (
                                 <motion.button
                                     key={chat.id}
+                                    layout
                                     initial={{ opacity: 0, x: -10 }}
                                     animate={{ opacity: 1, x: 0 }}
                                     transition={{ delay: index * 0.05 }}
@@ -125,11 +129,12 @@ export function Sidebar({ isSidebarOpen, chats, activeChatId, onNewChat, onChatS
 
             <div className="border-t p-4">
                  <Link href="/profile">
-                    <div className={cn("flex items-center gap-3 cursor-pointer", !isReallyOpen && "justify-center")}>
+                    <div className={cn("flex items-center gap-3 cursor-pointer", !isSidebarOpen && "justify-center")}>
                         <UserAvatar />
                         <AnimatePresence>
-                        {isReallyOpen && (
+                        {isSidebarOpen && (
                             <motion.div 
+                                key="sidebar-profile"
                                 variants={contentVariants}
                                 initial="closed"
                                 animate="open"

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect, type FormEvent, useCallback } from "react";
@@ -15,6 +16,8 @@ import useVisualViewportResize from "@/hooks/use-visual-viewport-resize";
 import { TooltipWrapper } from "./tooltip-wrapper";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { ThemeLogo } from "./theme-logo";
 
 declare global {
   interface Window {
@@ -296,6 +299,30 @@ type ChatViewProps = {
     onToggleSidebar: () => void;
 }
 
+const YuvrajDialog = () => (
+    <DialogContent className="max-w-md">
+        <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+                <ThemeLogo />
+                About the Creator
+            </DialogTitle>
+            <DialogDescription className="pt-4 text-left">
+                <p className="font-semibold text-foreground">Yuvraj Chandra</p>
+                <p className="text-sm text-muted-foreground">Class 8th H, Police DAV School</p>
+                <p className="mt-4">
+                    This AI chat application, WinkyAI, was built by me, a 13-year-old developer with a passion for coding and artificial intelligence.
+                </p>
+                <p className="mt-2">
+                    Building this app took countless hours of learning, debugging, and experimenting with technologies like Next.js, Tailwind CSS, and Google's Generative AI. I wanted to create something that was not only functional but also fast, beautiful, and intelligent.
+                </p>
+                <p className="mt-2">
+                    Thanks for checking out my project!
+                </p>
+            </DialogDescription>
+        </DialogHeader>
+    </DialogContent>
+);
+
 export function ChatView({ 
     activeChat, 
     isGenerating, 
@@ -433,6 +460,7 @@ export function ChatView({
   };
 
   return (
+    <Dialog>
     <div 
       className="flex flex-col flex-1 bg-background"
       style={{ height: viewportHeight ? `${viewportHeight}px` : '100dvh' }}
@@ -446,8 +474,15 @@ export function ChatView({
              <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden" aria-label="Toggle sidebar">
                 <Menu />
             </Button>
-            <div className="flex-1 text-center">
-                <h1 className="font-semibold text-lg truncate px-2">{activeChat?.name || 'WinkyAI'}</h1>
+            <div className="flex-1 text-center flex items-center justify-center gap-2">
+                <h1 className="font-semibold text-lg truncate">{activeChat?.name || 'WinkyAI'}</h1>
+                {!activeChat && (
+                    <DialogTrigger asChild>
+                        <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
+                            by Yuvraj Chandra
+                        </span>
+                    </DialogTrigger>
+                )}
             </div>
             <Button variant="ghost" size="icon" onClick={onNewChat} aria-label="New Chat">
                 <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" className="fill-foreground"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
@@ -485,5 +520,7 @@ export function ChatView({
             </motion.div>
         </AnimatePresence>
       </div>
+      <YuvrajDialog />
+      </Dialog>
   );
 }

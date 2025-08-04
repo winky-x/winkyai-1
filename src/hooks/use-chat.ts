@@ -1,4 +1,4 @@
-// hooks/useChat.ts
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -18,9 +18,8 @@ export function useChat() {
     if (savedChats) {
       try {
         const parsedChats: ChatSession[] = JSON.parse(savedChats);
-        // Add robust filtering to prevent crashes from corrupted data
         const sanitizedChats = parsedChats
-          .filter(chat => chat && Array.isArray(chat.messages)) 
+          .filter(chat => chat && Array.isArray(chat.messages))
           .map(chat => ({
             ...chat,
             messages: chat.messages.map(msg => ({ ...msg, state: msg.state || 'complete' }))
@@ -123,7 +122,6 @@ export function useChat() {
         // DEFINITIVE FIX: Handle different stream types correctly.
         // =================================================================
         if (finalAiMode === 'deep-research') {
-            // For deep research, the response is a single JSON object.
             const result = await responseStream.json();
             updateMessage(currentChatId, assistantMessageId, {
                 content: result.smartResponse,
@@ -132,10 +130,10 @@ export function useChat() {
                 state: 'complete'
             });
         } else {
-            // For all other modes, handle the response as a text stream.
             const reader = responseStream.getReader();
             const decoder = new TextDecoder();
             let buffer = "";
+            let finalModelUsage: Message['modelUsage'] | undefined = undefined;
 
             while (true) {
                 const { done, value } = await reader.read();
@@ -166,15 +164,19 @@ export function useChat() {
                                     return chat;
                                 }));
                             }
+                             // Capture model usage if present in a chunk
+                            if (json.modelUsage) {
+                                finalModelUsage = json.modelUsage;
+                            }
                         } catch (e) {
                             console.error("Failed to parse stream chunk:", e);
                         }
                     }
                 }
             }
-            // Final update after stream is complete
             updateMessage(currentChatId, assistantMessageId, { 
                 state: 'complete',
+                modelUsage: finalModelUsage
             });
         }
 

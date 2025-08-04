@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview This file defines the agents and tools for the multi-agent deep research pipeline.
  * It is not a "use server" file, so it can export objects, functions, and types.
@@ -263,5 +264,3 @@ export const synthesisAgentPrompt = (query: string, searchResults: string) => `Y
 **Raw Intelligence from Worker Agents:**
 ${searchResults}
 `;
-
-    
