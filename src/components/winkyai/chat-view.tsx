@@ -476,15 +476,17 @@ export function ChatView({
                     <Menu />
                 </Button>
             </div>
-             <div className="absolute left-1/2 -translate-x-1/2 flex items-baseline gap-2 whitespace-nowrap">
-                <h1 className="font-semibold text-lg">WinkyAI</h1>
-                {!activeChat && (
-                    <DialogTrigger asChild>
-                        <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-                            by Yuvraj Chandra
-                        </span>
-                    </DialogTrigger>
-                )}
+             <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center">
+                <div className="flex items-baseline gap-2 whitespace-nowrap">
+                    <h1 className="font-semibold text-lg">WinkyAI</h1>
+                    {!activeChat && (
+                        <DialogTrigger asChild>
+                            <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
+                                by Yuvraj Chandra
+                            </span>
+                        </DialogTrigger>
+                    )}
+                </div>
             </div>
             <div className="ml-auto">
                 <Button variant="ghost" size="icon" onClick={onNewChat} aria-label="New Chat">
