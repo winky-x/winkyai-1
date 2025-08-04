@@ -203,18 +203,23 @@ const ChatInput = ({ isGenerating, handleFormSubmit, input, setInput, attachedFi
         if (textarea) {
             const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
             let maxHeight;
+
             if (isMobile) {
-                // Use visual viewport height to account for mobile keyboard
-                maxHeight = viewportHeight ? viewportHeight * 0.4 : window.innerHeight * 0.4;
+                // On mobile, use the visual viewport height to account for the keyboard.
+                // Fallback to window.innerHeight if visualViewport is not available.
+                const availableHeight = viewportHeight || window.innerHeight;
+                maxHeight = availableHeight * 0.4; // 40% of the visible height
             } else {
-                maxHeight = window.innerHeight * 0.35;
+                // On desktop, use a percentage of the window height.
+                maxHeight = window.innerHeight * 0.35; // 35% of the window height
             }
             
-            textarea.style.height = 'auto'; // Reset height to recalculate
-            const scrollHeight = textarea.scrollHeight;
-            textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
+            textarea.style.height = 'auto'; // Reset height to recalculate based on content
+            const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+            textarea.style.height = `${newHeight}px`;
         }
     }, [input, viewportHeight]);
+
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -485,15 +490,15 @@ export function ChatView({
                     <Menu />
                 </Button>
             </div>
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
                 <h1 className="font-semibold text-lg">WinkyAI</h1>
-                {!activeChat && (
+                 {!activeChat && (
                     <DialogTrigger asChild>
-                        <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors ml-2">
+                        <span className="text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors ml-2 whitespace-nowrap">
                             by Yuvraj Chandra
                         </span>
                     </DialogTrigger>
-                )}
+                 )}
             </div>
             <div className="ml-auto">
                 <Button variant="ghost" size="icon" onClick={onNewChat} aria-label="New Chat">
