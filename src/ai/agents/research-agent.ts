@@ -101,10 +101,21 @@ export async function fetchWithFallback(models: string[], messages: any[], tools
     }
     
     const failedModels: string[] = [];
+    const systemPrompt = messages.find(m => m.role === 'system')?.content;
+    const chatMessages = messages.filter(m => m.role !== 'system');
     
     for (const model of models) {
         const apiKey = openRouterKeys[Math.floor(Math.random() * openRouterKeys.length)];
-        const payload = { model, messages, tools: tools.length ? tools : undefined, stream };
+        const payload: any = { 
+            model, 
+            messages: chatMessages, 
+            tools: tools.length ? tools : undefined, 
+            stream 
+        };
+        if (systemPrompt) {
+            payload.system = systemPrompt;
+        }
+
         console.log(`[WinkyX Debug] Attempting model: ${model}. Payload:`, JSON.stringify(payload, null, 2));
 
         try {
